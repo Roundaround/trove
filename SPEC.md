@@ -1,925 +1,774 @@
 # Trove — Specification
 
-Trove is a Minecraft modding library that provides reusable building blocks (events,
-GUI, config, observables, networking) which consumer mods compose into finished
-features. It ships cross-loader (Fabric, NeoForge, Forge) and is consumed by the **Allay**
-Gradle plugin, which bundles selected Trove modules into the consumer mod's JAR with
-package relocation and namespace rewriting.
+**Trove** is a shared Minecraft mod library — the successor to RoundaLib —
+re-architected from scratch to target Minecraft 26.1+ across Fabric and NeoForge,
+to be built by the [Allay](../allay/SPEC.md) Gradle plugin, and to be consumed by
+downstream mods as binary JARs (never as source). It carries forward RoundaLib's
+feature surface (config management, observables, GUI primitives, networking
+helpers, entrypoint sugar) but discards every Fabric-only assumption baked into
+its API.
 
-This document is the **specification for a new project**, written end-state-only. It is
-intended to be followed to generate Trove from scratch.
+This document is the design contract for Trove: what its modules are, what
+public surface each exposes, how the multi-loader split is organized, what its
+build output looks like, and what guarantees it makes to consumer mods. It is
+written so the library can be re-implemented end-to-end without losing fidelity
+to the consumer-facing surface.
 
-> **Plugin name assumption.** This spec calls the consumer-side Gradle plugin **Allay**.
-> If the team picks **Tailor** instead, "Allay" is a global find/replace; nothing else
-> in this spec changes.
+---
 
-## 1. Source heritage
+## 1. Goals and Non-Goals
 
-Trove inherits its API surface and substantive implementation from
-**roundalib** ([github.com/Roundaround/mc-fabric-roundalib](https://github.com/Roundaround/mc-fabric-roundalib)),
-a single-loader Fabric library by the same team. The intent is to reuse the original
-Java sources, mixin configs, and resource layout where they remain applicable, while
-shedding three pieces of historical baggage:
+### 1.1. Goals
 
-- The source-extraction consumer model (Trove uses binary distribution).
-- Single-loader Fabric coupling (Trove ships Fabric / NeoForge / Forge from day one).
-- The custom Gradle plugin in the library's own build (Trove uses stock Gradle plus a
-  `buildSrc` convention plugin family).
+- **Loader-agnostic public API.** Every type a downstream mod can `import` lives
+  in a loader-neutral package and references only Mojang APIs and Trove-owned
+  abstractions. Loader-specific glue (entrypoints, mixins, accessor mixins,
+  manifest emission, event-bus adapters) lives in loader-specific subprojects
+  that are linked into the published JAR but not exposed at the API layer.
+- **First-class Fabric and NeoForge support.** Trove publishes one binary JAR
+  per `(module, loader)` pair. Downstream mods select exactly one loader's JAR
+  per build. There is no shared cross-loader runtime; the loader-specific
+  artifact is self-contained.
+- **Built by Allay.** Each published Trove module is an Allay project running
+  in `configureForLibrary()` mode. Trove inherits Allay's game-artifact
+  resolution, run-config generation, annotation-driven manifest emission,
+  configuration-cache discipline, and Maven-publish wiring. Trove introduces
+  no upstream toolchain plugin of its own and no Fabric Loom dependency.
+- **Binary-JAR consumption only.** Downstream mods depend on Trove via
+  Maven coordinates and pull the compiled artifact at build time. Trove never
+  publishes a source-shaded or jar-in-jar bundle that requires extracting the
+  library into the consumer's source set. The library's contract with consumers
+  is the published binary plus its API headers — nothing else.
+- **Per-consumer relocation at consumption time.** Allay's library-bundling
+  pipeline (Allay SPEC §5.4, §5.9) relocates Trove's package into a per-consumer
+  private namespace at the consumer's JAR-assembly time. Two mods bundling
+  different Trove versions never collide in a shared JVM. Trove ships unrelocated
+  binaries; relocation is owned by the consumer's Allay build.
+- **Module granularity.** Six modules — `core`, `observables`, `config`,
+  `config-gui`, `gui`, `network` — published independently so a consumer mod
+  pulls only the modules it actually uses.
+- **Configuration-cache compatible.** Inherited from Allay; Trove's build
+  contributes no configuration-time I/O.
 
-The *what* of Trove is largely roundalib's API surface. The *how* is the architecture
-described in this document. §16 maps roundalib code to Trove subprojects.
+### 1.2. Non-Goals
 
-## 2. Goals
+- **Trove does not target Minecraft versions older than 26.1.** 26.1 is the
+  cutoff because it is the first version whose runtime classes ship
+  deobfuscated; Trove supports **no obfuscated Minecraft versions**. Mappings,
+  intermediary publication, remap tasks, and access-widener generation are all
+  out of scope for the same reason they are absent from Allay (Allay SPEC §
+  "Target game version: Minecraft 26.1+"). A re-implementation must not
+  reintroduce any of these to broaden version coverage.
+- **Trove does not provide a "common" runtime artifact** for mods to depend on
+  and then pick a loader at runtime. Each loader's artifact is a complete unit;
+  the cross-loader sharing is a build-time source-merge, not a published
+  contract.
+- **Trove does not vendor a third loader (e.g. Quilt).** Adding loaders is on
+  the roadmap but explicitly not in the v1 contract.
+- **Trove does not expose loader-internal types in its public API.** No
+  `net.fabricmc.*` import, no `net.neoforged.*` import, no
+  `EnvType`/`Dist`/event-bus type appears on a public method signature, return
+  type, or field type. Consumer mods that depend on Trove never need to import a
+  loader's API to use Trove.
+- **Trove does not host a Maven repository or a CI pipeline of its own.** It
+  publishes to the same shared Maven that Allay defaults to. CI choices are
+  outside this spec.
 
-- **Multi-loader from day one.** Every module ships Fabric, NeoForge, and Forge artifacts.
-- **Binary consumption.** Consumer mods resolve Trove as a normal Maven dependency.
-- **Loader-neutral common code.** All non-trivial logic lives in `common` subprojects
-  with no loader-API imports.
-- **Custom compatibility layer.** Loader divergence is bridged either by
-  ServiceLoader-resolved platform services or by library-owned mixins firing
-  library-owned events — never by importing a loader's event API into common code.
-- **Stock Gradle build.** The library's own build uses standard plugins
-  (`java-library`, `maven-publish`, the per-loader toolchains) plus a `buildSrc`
-  convention plugin set; no custom-plugin dependency in the library project.
-- **Standalone runnable.** Each module under each loader can be loaded as its own mod
-  for development without involving the Allay plugin.
+### 1.3. Renaming notes (RoundaLib → Trove)
 
-## 3. Non-goals
+- **Group:** `me.roundaround` (unchanged).
+- **Library identifier:** `trove` replaces `roundalib` everywhere it surfaces:
+  Java package root, asset namespace, Maven artifact ID prefix, Allay
+  bundle-configuration name, and the contract class location.
+- **Java root package:** `me.roundaround.trove`.
+- **Asset namespace:** `assets/trove/…` for Trove-shipped textures, lang, etc.
+  When bundled by a consumer, Allay rewrites this to `assets/{modId}/…` per
+  Allay SPEC §5.4 step 4 and §5.9.
+- **Mixin config rename:** `trove.mixins.json`, `trove-{module}.mixins.json`.
+  When bundled by a consumer, Allay rewrites these to `{modId}.{name}.mixins.json`
+  per Allay SPEC §5.4 step 5.
 
-- No support for loaders other than Fabric, NeoForge, and Forge.
-- No public stability guarantees on internal packages (`*.internal.*`).
-- No backward compatibility with roundalib coordinates, package roots, or asset
-  namespaces. Trove is a new project, not a continuation.
+---
 
-## 4. Coordinates, versioning, distribution
+## 2. Architectural Commitments
 
-- **Group:** `me.roundaround.trove`.
-- **Artifact ID:** `trove-{moduleId}-{loader}`. Examples: `trove-core-fabric`,
-  `trove-gui-neoforge`, `trove-config-forge`.
-- **Version format:** `{libVersion}+{minecraftVersion}` for releases,
-  `{libVersion}+{minecraftVersion}-SNAPSHOT` for snapshots. The `+{minecraftVersion}`
-  suffix is metadata identifying the targeted game version, not a semver component.
-  Consumers do not write the suffix themselves — the Allay plugin assembles it from the
-  consumer's Minecraft version.
-- **Java target:** `--release 25`, UTF-8 source encoding.
-- **Repositories:** `https://maven.rnda.dev/releases/` (releases) and
-  `https://maven.rnda.dev/snapshots/` (snapshots).
-- **Per artifact:** both a binary JAR (no classifier) and a sources JAR (`:sources`).
-  The Allay plugin consumes only the binary at consumer build time; the sources JAR
-  exists for IDE attach.
+These rules override every other section. A re-implementation that violates
+either is a regression.
 
-## 5. Module catalog
+1. **No loader types in the public API.** Public classes, methods, fields, and
+   annotations may reference only:
+   - Mojang's own `net.minecraft.*` and `com.mojang.*` types.
+   - JDK types and `org.jetbrains.annotations.*`.
+   - Trove's own types (in `me.roundaround.trove.*`).
+   - Allay-defined annotations on the consumer-facing API JAR (e.g.
+     `@Entrypoint`, `@MixinEnv`, `@InjectedInterface` from Allay SPEC §7).
+   Loader-specific types — `net.fabricmc.api.ModInitializer`, Fabric's
+   `Event<T>`, NeoForge's `IEventBus`, `EnvType`, `Dist`, and so on — are
+   confined to the `:fabric:` / `:neoforge:` source sets and never leak through
+   the public API. Loader-side glue translates between Trove's neutral API and
+   the loader's runtime conventions.
 
-Six modules. Each is published as a family of three loader-suffixed Maven artifacts.
+2. **No source extraction at consume time.** Trove is consumed as published
+   binary artifacts. Allay's library-bundling pipeline (Allay SPEC §5.4) reads
+   the binary JAR off the `troveBundle` configuration, scans its compiled
+   bytecode, merges its lang and mixin-config resources at JAR-assembly time,
+   and relocates its package via Shadow. There is no copy-into-source-set,
+   no template substitution at extraction time, no source jar embedded in
+   the binary, and no code generator that emits Trove sources into the consumer
+   tree. The lone exception is Allay's auto-generated `BundleInfo` contract
+   class, which is generated *into the consumer's source set* in Trove's
+   namespace so Shadow's relocation rewrites it together with library code
+   (Allay SPEC §5.4 step 2). The contract class location is
+   `me.roundaround.trove.gen.BundleInfo`.
 
-| Module ID | Has mixins | Has assets | Source-level deps |
-|---|---|---|---|
-| `core` | yes | yes | (none) |
-| `observables` | no | no | (none) |
-| `gui` | yes | yes | `core` |
-| `config` | no | no | `core` |
-| `config-gui` | no | (some) | `core`, `gui`, `config` |
-| `network` | no | no | `core` |
+---
 
-Source-level dependencies are expressed as standard Maven dependencies in each module's
-POM. The Allay plugin's resolution at consumer build time is **detached and
-non-transitive**, so consumers must select every module they want directly — selecting
-`config-gui` does not transitively pull in `config` and `gui`. A consumer that selects
-an incomplete set will fail to compile against the library; that is the intended
-diagnostic.
+## 3. Multi-Loader Architecture
 
-The dependency graph is acyclic. Code in `core` must not reference any sibling module.
-Code in `observables` must not reference any sibling module.
+Trove ships per `(module, loader)` JARs. The repository is a Gradle composite
+build with two top-level loader axes, each containing one Allay-applied
+subproject per module.
 
-Module sketches (descriptive; the source tree is authoritative):
-
-- **core** — `Trove` mod entrypoint, logger, `event/*` (Minecraft client lifecycle,
-  resource manager, screen input — all backed by Trove's own event bus, see §8.2),
-  `util/*`, `mixin/*` against `Screen`, `Minecraft`, `Pack`, `ServerPacksSource`.
-  Hosts `BundleInfo` (§9) and the `Platform` accessor (§8.1).
-- **observables** — Reactive primitives (observables, derived observables,
-  subscriptions). Pure JVM, no game classes.
-- **gui** — Layout primitives, widgets, screen scaffolding; mixins against GUI
-  internals. Ships widening rules for selected vanilla members (§13.8).
-- **config** — Config schema, file IO, value types. No GUI.
-- **config-gui** — Screens that render `config` schemas.
-- **network** — Helpers around vanilla networking primitives.
-
-## 6. Project layout
-
-The repository is a multi-project Gradle build. Each module fans out into four
-subprojects: one loader-neutral `common` and one per loader.
+### 3.1. Repository layout
 
 ```
 trove/
-├── settings.gradle.kts
-├── build.gradle.kts                         # root: empty / shared config only
-├── gradle.properties                        # libVersion, mc/loader versions, ...
-├── buildSrc/
-│   ├── build.gradle.kts
-│   └── src/main/kotlin/
-│       ├── trove-common.gradle.kts
-│       ├── trove-fabric.gradle.kts
-│       ├── trove-neoforge.gradle.kts
-│       └── trove-forge.gradle.kts
-└── modules/
-    ├── core/
-    │   ├── common/   # bundled into each loader JAR; not published on its own
-    │   │   ├── build.gradle.kts
-    │   │   └── src/main/{java,resources}
-    │   ├── fabric/   # publishes me.roundaround.trove:trove-core-fabric
-    │   ├── neoforge/ # publishes me.roundaround.trove:trove-core-neoforge
-    │   └── forge/    # publishes me.roundaround.trove:trove-core-forge
-    ├── observables/  (same shape)
-    ├── gui/
-    ├── config/
-    ├── config-gui/
-    └── network/
+  settings.gradle.kts            # registers all subprojects
+  build.gradle.kts               # root convention, no Allay applied here
+  gradle.properties              # group_id, library version, MC version, loader versions
+  modules/
+    {module}/
+      common/                    # loader-agnostic Java sources + resources
+        src/main/java/…
+        src/main/resources/…
+      fabric/
+        build.gradle.kts         # applies me.roundaround.allay, configureForLibrary()
+        gradle.properties        # mod_id = trove-fabric-{module}, loader_version
+        src/main/java/…          # Fabric-specific glue (entrypoints, mixin classes, FMJ)
+        src/main/resources/…
+      neoforge/
+        build.gradle.kts         # applies me.roundaround.allay, configureForLibrary()
+        gradle.properties        # mod_id = trove-neoforge-{module}, loader_version
+        src/main/java/…          # NeoForge-specific glue
+        src/main/resources/…
 ```
 
-`settings.gradle.kts`:
+Each `modules/{module}/{loader}/` is a standalone Allay project. Common Java
+and resources live one level up under `modules/{module}/common/` and are wired
+into the loader projects via Gradle's `sourceSets.main.java.srcDir(…)` /
+`sourceSets.main.resources.srcDir(…)` against the `../common/src/main/...`
+paths. The common directory is **not** itself a published Gradle project — it
+holds raw source and resources only.
 
-```kotlin
-pluginManagement {
-  repositories {
-    mavenCentral()
-    gradlePluginPortal()
-    maven("https://maven.fabricmc.net/")
-    maven("https://maven.neoforged.net/releases/")
-    maven("https://maven.minecraftforge.net/")
-  }
-}
+The six modules are: `core`, `observables`, `config`, `config-gui`, `gui`,
+`network` (see §5).
 
-rootProject.name = "trove"
+### 3.2. Why source-merge instead of a published "common" artifact
 
-val modules = listOf("core", "observables", "gui", "config", "config-gui", "network")
-val loaders = listOf("common", "fabric", "neoforge", "forge")
+A separately-published `trove-common-{module}` artifact would either:
 
-for (m in modules) for (l in loaders) {
-  include(":$m:$l")
-  project(":$m:$l").projectDir = file("modules/$m/$l")
-}
+- need a loader-agnostic runtime entrypoint (which doesn't exist; both Fabric
+  and NeoForge demand loader-side initialization), or
+- need the consumer to depend on common + loader-specific simultaneously,
+  pulling Trove's relocation surface to two artifacts and forcing Allay's
+  bundler to handle a multi-artifact graph.
+
+Source-merge keeps the published surface to one JAR per `(module, loader)`,
+makes Allay's bundler logic identical for both loaders, and removes the
+classpath-ordering question entirely. A consumer mod sees a single Trove
+artifact per module and never needs to reason about a "common base".
+
+### 3.3. Loader-axis publication coordinates
+
+Each `(module, loader)` publishes as:
+
+```
+me.roundaround:trove-{loader}-{module}:{mod_version}+{minecraft_version}
 ```
 
-`common` is **not published** as its own Maven artifact. Its compiled output is
-bundled into each loader-specific JAR (§13.5). This trades a small amount of disk for
-a clean consumer-facing contract: one artifact per module per loader.
+For example:
 
-## 7. Code organization
+- `me.roundaround:trove-fabric-core:5.0.0+26.1`
+- `me.roundaround:trove-neoforge-config-gui:5.0.0+26.1`
 
-Three rules govern where code lives:
+The `mod_version` and `minecraft_version` segments come from
+`gradle.properties` per Allay's full-version composition rule (Allay SPEC §5.1).
 
-1. **`common` does not import any loader package.** Not `net.fabricmc.*`, not
-   `net.neoforged.*`, not `net.minecraftforge.*`. Imports of `net.minecraft.*` are
-   permitted (the game itself is loader-neutral at the API level Trove targets).
-2. **`common` imports the compatibility layer** (§8) for everything that diverges
-   between loaders: events, entrypoint registration, environment side checks, network
-   channel registration.
-3. **Loader subprojects depend on `common`** and ship the implementations of the
-   compatibility-layer service interfaces, plus their loader-specific manifest and
-   entrypoint adapter.
+### 3.4. Inter-module dependencies
 
-Package roots:
+Module dependencies declared at the common-source layer are mirrored at
+publication time as ordinary Gradle dependencies between the loader-axis
+artifacts, scoped to the same loader. The graph (carried over from RoundaLib):
 
-| Subproject | Package root |
-|---|---|
-| All `common` | `me.roundaround.trove.*` |
-| All `fabric` | `me.roundaround.trove.fabric.*` |
-| All `neoforge` | `me.roundaround.trove.neoforge.*` |
-| All `forge` | `me.roundaround.trove.forge.*` |
-
-Loader subprojects are intentionally narrow: declare the loader manifest, expose the
-loader's bootstrap to call into `common`'s `init()`, and provide loader-side `Platform`
-service implementations. The interesting code lives in `common`.
-
-| Code kind | Subproject |
-|---|---|
-| Game-API calls (`net.minecraft.*`) | `common` |
-| Mixin classes (`me.roundaround.trove.mixin.*`) | `common` (Mixin itself is loader-neutral) |
-| Mixin config files (`*.mixins.json`) | `common`, listed by reference in each loader's manifest |
-| `fabric.mod.json` | `fabric` |
-| `META-INF/neoforge.mods.toml` | `neoforge` |
-| `META-INF/mods.toml` | `forge` |
-| Loader entrypoint adapters | loader subproject |
-| `Platform` service implementations | loader subproject |
-| `BundleInfo` (in `core/common`) | `common` |
-| Lang files | `common` |
-| Other assets | `common` |
-
-## 8. Loader compatibility layer
-
-`common` cannot import loader APIs. Wherever loader behavior must be invoked, the
-library calls into a **loader-neutral compatibility layer** owned by `common` and
-implemented per loader. Two strategies, chosen per call site by what's available.
-
-### 8.1. Strategy A: ServiceLoader-resolved platform services
-
-For non-event APIs that have a single canonical implementation per loader (e.g.,
-"register a network channel," "is this a client environment?"):
-
-`common` declares a Java interface:
-
-```java
-package me.roundaround.trove.platform;
-
-public interface PlatformServices {
-  boolean isClient();
-  boolean isModLoaded(String modId);
-  String getLoaderName();
-  Path getConfigDir();
-  NetworkChannelRegistrar networkChannels();
-  // ...
-}
+```
+observables  → (no Trove deps)
+core         → (no Trove deps)
+network      → (no Trove deps)
+gui          → (no Trove deps; depends on Mojang client only)
+config       → core, observables
+config-gui   → config, gui, observables
 ```
 
-`common` exposes a static accessor that resolves the implementation through
-`java.util.ServiceLoader`:
-
-```java
-public final class Platform {
-  private static final PlatformServices INSTANCE =
-      ServiceLoader.load(PlatformServices.class).findFirst()
-          .orElseThrow(() -> new IllegalStateException("No PlatformServices on classpath"));
-  public static PlatformServices get() { return INSTANCE; }
-  private Platform() {}
-}
-```
-
-Each loader subproject ships an implementation under
-`me.roundaround.trove.{loader}.platform.{Loader}PlatformServices` plus a
-`META-INF/services/me.roundaround.trove.platform.PlatformServices` file pointing at it.
-
-This is the default mechanism. Use it whenever the abstraction is a one-shot lookup.
-
-### 8.2. Strategy B: Library-owned events fired from custom Mixins
-
-Some loader divergence cannot be reasonably bridged with a service interface — the
-divergence is in *how the game itself is hooked*, not in a separate API. Examples:
-
-- Events for "screen opened," "client tick," "resource manager reloaded." On Fabric
-  these are Fabric API events; on NeoForge they are NeoForge events; on Forge they are
-  Forge events. The hook point is inside vanilla code in each case.
-- Network packet registration and decode (the handshake differs across loaders).
-- Some renderable lifecycle hooks.
-
-For these, `common` ships:
-
-1. **A library-owned event bus** under `me.roundaround.trove.eventbus.*`, with the
-   same shape as Fabric API's `Event`/`EventFactory` types but no Fabric dependency.
-2. **A custom Mixin against vanilla** that fires the library's own event when the
-   relevant vanilla code path runs.
-
-For example, `MinecraftClientEvents` in `core/common` exposes `Event<Init>`,
-`Event<Close>`, `Event<HandleInput>` using Trove's own `Event`/`EventFactory`. A Mixin
-against `Minecraft` invokes those events directly from inside vanilla code paths. The
-events fire identically under all three loaders because Mixin itself is loader-neutral.
-
-### 8.3. When to use each
-
-- **Strategy A** when the abstraction is a question with an answer, asked at a specific
-  moment ("is the client running? give me the config dir; register this channel").
-- **Strategy B** when the abstraction is a stream of events emitted from vanilla code
-  paths, where each loader would otherwise want its own subscription API.
-
-Strategy B is preferred where viable because it removes the loader API dependency
-entirely, at the cost of carrying a Mixin instead. Strategy A is preferred where the
-behavior is already a one-shot platform service and a Mixin would be overkill.
-
-## 9. The `BundleInfo` contract
-
-The library declares a class `me.roundaround.trove.gen.BundleInfo` in `core/common`:
-
-```java
-package me.roundaround.trove.gen;
-
-public final class BundleInfo {
-  public static final String MOD_ID = "trove";
-  public static final String GROUP_ID = "me.roundaround.trove";
-  public static final String VERSION = "<library version>";
-  public static final String MINECRAFT_VERSION = "<library MC target>";
-  public static final String FULL_VERSION = VERSION + "+" + MINECRAFT_VERSION;
-  public static final String LOADER = "fabric";
-
-  private BundleInfo() {}
-}
-```
-
-Constraints on the class shape:
-
-- **Single class, single file, single source of truth.** No methods, no nested types,
-  no fields of types other than `String`. The Allay plugin's generator emits exactly
-  this shape; any divergence breaks linkage against the generated version.
-- **Standalone-coherent defaults.** The shipped values make standalone runs work
-  without involving the Allay plugin.
-- **Replaced at consumer build time.** The Allay plugin generates a consumer-specific
-  `BundleInfo` into the consumer's source set with the consumer's mod ID, group,
-  version, target Minecraft version, and chosen loader. Shadow excludes Trove's stub
-  from the bundled JAR so the generated version is the only one that ships.
-- **Lives in `core/common` only.** The other modules import it. Every module that
-  needs `BundleInfo` declares a normal Maven dependency on `trove-core-{loader}`.
-- **Generated at library build time** from `gradle.properties` so the library's own
-  values cannot drift (§13.4).
-
-Field semantics:
-
-| Field | Meaning |
-|---|---|
-| `MOD_ID` | The **consumer** mod's ID. Use everywhere library code would otherwise reference `"trove"` to namespace runtime resources. |
-| `GROUP_ID` | The consumer mod's Maven group. Diagnostic / logging use. |
-| `VERSION` | The consumer mod's version, no game-version suffix. |
-| `MINECRAFT_VERSION` | The targeted game version. |
-| `FULL_VERSION` | `{VERSION}+{MINECRAFT_VERSION}`, precomputed. |
-| `LOADER` | One of `fabric`, `neoforge`, `forge`. |
-
-Library code reads `BundleInfo.MOD_ID` for any consumer-namespaced resource access.
-For loader feature gating, prefer `Platform.get().getLoaderName()` (Strategy A,
-ServiceLoader-resolved) over `BundleInfo.LOADER` — they agree at consumer build time,
-but the service form is easier to mock in tests and survives static-init reordering.
-
-## 10. Asset, lang, and mixin authoring conventions
-
-### 10.1. Asset references in code
-
-Every `Identifier.of(...)` call (and any other API that produces a resource path,
-registry key, or namespaced lookup) must use `BundleInfo.MOD_ID` as the namespace,
-**not** the literal `"trove"`:
-
-```java
-// WRONG — points at assets/trove/textures/... at runtime, which doesn't exist
-// after the consumer-side Shadow rewrites the path.
-Identifier.of("trove", "textures/gui/widgets.png");
-
-// CORRECT — points at assets/{consumerModId}/textures/...
-Identifier.of(BundleInfo.MOD_ID, "textures/gui/widgets.png");
-```
-
-Resources on disk live under `assets/trove/...` in the published library JAR. The
-Allay plugin's Shadow step rewrites the prefix to `assets/{consumerModId}/...` at
-consumer JAR-assembly time, and `BundleInfo.MOD_ID` agrees with the rewritten path.
-
-Audit targets: `Identifier.of("trove", ...)`, builtin pack IDs, registry keys, sound
-event IDs, user-visible log prefixes, telemetry tags.
-
-### 10.2. Lang files
-
-Lang files live at `assets/trove/lang/{lang}.json`. Within a file:
-
-- Use `${modId}.foo.bar` for keys whose audience is the **consumer's** UI — text the
-  library renders in screens/widgets that should appear under the consumer mod's brand.
-  The Allay plugin expands `${modId}` to the consumer's mod ID at consumer build time.
-  These keys are dead in standalone mode (Minecraft will not match them).
-- Use `trove.foo.bar` for keys whose audience is the **library's own** test/dev UI —
-  text shown only when the library is run standalone. Live in standalone mode;
-  unreachable noise in consumer mode.
-
-The two key forms can coexist in one file. The Allay plugin's expansion only touches
-the literal `${modId}` token; `trove.*` keys pass through untouched.
-
-`${modId}` is also expanded inside lang **values** (rare but supported). No other
-tokens are honored.
-
-### 10.3. Mixin configs
-
-Each module that ships mixins ships one mixin config at the resources root, named
-`trove-{moduleId}.mixins.json` (e.g., `trove-core.mixins.json`,
-`trove-gui.mixins.json`). Standard Mixin config structure: `required`, `minVersion`,
-`package`, `injectors`, plus any of `mixins`/`client`/`server`.
-
-The `package` field points at the library's natural package (e.g.,
-`me.roundaround.trove.mixin`). The Allay plugin rewrites this textually at consumer
-JAR-assembly time.
-
-Library mixin configs **must** be enumerated in each loader subproject's manifest
-(§11). The Allay plugin discovers mixin configs by reading the manifest, not by
-scanning the JAR. Configs not listed are silently dropped.
-
-The library does **not** prefix its mixin config file names with the consumer mod ID
-defensively — the Allay plugin renames each file with the `{consumerModId}.` prefix
-at consumer build time.
-
-Mixin-extension fields specific to one loader (e.g., Fabric's custom plugin classes
-that import Fabric APIs) are **forbidden** in `common` mixin configs. Use the
-universal subset that all three loaders honor.
-
-## 11. Per-loader manifests and entrypoints
-
-Each loader subproject ships its own mod manifest. The library does not duplicate the
-mixin list across manifests — each loader subproject lists the mixin configs from its
-own `common` dependency.
-
-### 11.1. Fabric — `fabric.mod.json`
-
-Standard Fabric mod manifest at the JAR root. Lists Trove's entrypoints, dependencies,
-and mixin configs in the `mixins` array.
-
-### 11.2. NeoForge — `META-INF/neoforge.mods.toml`
-
-Standard NeoForge manifest. Mixin configs listed under `[[mixins]]` blocks. Mod ID,
-loader version range, and dependencies declared per the NeoForge schema.
-
-### 11.3. Forge — `META-INF/mods.toml`
-
-Standard Forge manifest. Mixin configs referenced via Forge's mixin extension TOML
-block.
-
-### 11.4. Entrypoints
-
-Trove uses the Allay plugin's `@Entrypoint(...)` annotation (from the plugin's `:api`
-artifact, §12) on its entrypoint classes in `common`. The Allay plugin's annotation
-scanner picks them up at consumer build time and emits the loader-appropriate wiring
-into the consumer's manifest.
-
-The library also lists the same entrypoints in each loader subproject's manifest
-under the loader's standard entrypoints key, so the library can run as a standalone
-mod without involving the Allay plugin. The double-listing is intentional: the
-standalone manifest covers solo dev/test runs, the annotations cover
-consumer-build-time discovery.
-
-Each loader subproject ships a thin `Trove{Loader}Initializer` class that the
-loader's bootstrap calls into; this class delegates to `common`'s `init()` logic,
-plus any loader-specific bootstrap (e.g., NeoForge event-bus registration).
-
-## 12. Annotations from the Allay plugin's `:api` artifact
-
-Trove uses three annotations from the Allay plugin's `:api` artifact at compile time:
-
-- `@Entrypoint(...)` — declares mod entrypoints for the Allay scanner to discover.
-- `@MixinEnv(...)` — declares the environment a mixin should run in.
-- `@InjectedInterface(...)` — declares interfaces injected onto vanilla classes.
-
-Added as a `compileOnly` dependency from each `common` subproject:
-
-```kotlin
-compileOnly("me.roundaround:allay-gradle:$allayApiVersion:api")
-```
-
-The annotations use `@Retention(RetentionPolicy.CLASS)`, which is correct for the
-consumer-side ASM scan to read them off the published binary. The library does not
-need to do anything special to preserve them.
-
-## 13. Build system
-
-Trove's build uses stock Gradle plugins plus a `buildSrc` convention plugin family.
-There is no dependency on the Allay plugin (or any other custom plugin) in the
-library's own build.
-
-### 13.1. Convention plugin family
-
-Four convention plugins under `buildSrc/src/main/kotlin/`, one per role:
-
-- **`trove-common.gradle.kts`** — for `modules/{X}/common` subprojects. Loader-neutral
-  compile setup; Minecraft and JetBrains annotations as `compileOnly` so common
-  compiles without a loader on the classpath. No published artifact. Wires up
-  `BundleInfo` generation on demand (§13.4).
-- **`trove-fabric.gradle.kts`** — for `modules/{X}/fabric`. Applies Fabric Loom (or
-  the 26.1+ successor); depends on `:{X}:common`; sets up the Fabric standalone-run
-  task; configures publishing of `trove-{X}-fabric`.
-- **`trove-neoforge.gradle.kts`** — for `modules/{X}/neoforge`. Applies the NeoForge
-  toolchain (NeoGradle / ModDevGradle); equivalent setup.
-- **`trove-forge.gradle.kts`** — for `modules/{X}/forge`. Applies ForgeGradle;
-  equivalent setup.
-
-Each module's `build.gradle.kts` collapses to the per-module delta:
-
-```kotlin
-// modules/gui/fabric/build.gradle.kts
-plugins { id("trove-fabric") }
-
-base.archivesName = "trove-gui-fabric"
-
-dependencies {
-  api(project(":core:fabric"))
-  modImplementation("net.fabricmc.fabric-api:fabric-api:$fabricVersion+$minecraftVersion")
-}
-```
-
-### 13.2. Reference convention plugin: `trove-fabric.gradle.kts`
-
-Sketch of the Fabric convention plugin (NeoForge and Forge follow the same pattern
-with their respective toolchains and publishing wiring):
+In each loader's subproject, the upstream module is declared as
+`api(":${loader}:${module}")` so the dependency is visible to consumer-mod
+compilation. A consumer that opts in to `config-gui` via Allay's `library.modules`
+DSL transitively pulls `config`, `gui`, and `observables` for the same loader.
+Allay's `LibModule.expandIds` must encode this graph (see §6.2).
+
+### 3.5. Single-loader-per-build invariant
+
+A consumer mod targets exactly one loader per Gradle build. Allay's
+one-project-one-loader rule (Allay SPEC §1.2, "multi-loader cross-compilation
+is not in scope") propagates: the consumer's Allay configuration declares its
+loader, and Allay resolves Trove's matching loader-axis artifacts. Mixing
+`trove-fabric-*` and `trove-neoforge-*` in the same build is unsupported and
+should fail loudly.
+
+---
+
+## 4. Build with Allay
+
+Each loader-axis subproject is a vanilla Allay consumer running in
+`configureForLibrary()` mode (Allay SPEC §4.5). The library-mode flag has the
+following consequences for Trove subprojects, taken straight from Allay:
+
+- `populateModResources` is disabled. Trove modules author their `fabric.mod.json`
+  / `neoforge.mods.toml` and their mixin config files by hand, in
+  `src/main/resources/`. The published JAR carries the manifest exactly as
+  authored — there is no auto-generation step at the library's own build time.
+- `Constants` generation is disabled. Trove modules don't bake their identity
+  into a generated class; they reference `me.roundaround.trove.gen.BundleInfo`
+  at runtime, which the *consumer's* Allay build generates against the consumer
+  mod's identity (Allay SPEC §5.4 step 2).
+- The relocating shadow JAR is disabled. Trove publishes a normal JAR; consumers
+  do the relocation in their own builds.
+
+Annotation processing (`processAnnotations`, Allay SPEC §5.6) is the one
+feature Trove modules retain from Allay's normal flow: Trove's own loader-axis
+sources use `@MixinEnv`, `@InjectedInterface`, and the loader's `@Mixin`
+annotation, and Allay scans them at the consumer's build to merge them into
+the consumer's manifest. This is fundamental to the binary-JAR consumption
+model — the bundled Trove JAR contributes its mixin set to the consumer mod's
+loader without needing to be a separately-loaded mod.
+
+### 4.1. Per-subproject `build.gradle.kts`
+
+Every `modules/{module}/{loader}/build.gradle.kts` looks roughly like:
 
 ```kotlin
 plugins {
-  id("net.fabricmc.fabric-loom")
-  id("java-library")
-  id("maven-publish")
+  id("me.roundaround.allay") version "x.y.z"
 }
 
-val libVersion: String by project
-val minecraftVersion: String by project
-val loaderVersion: String by project
-val allayApiVersion: String by project
-val jetbrainsAnnotationsVersion: String by project
-
-group = "me.roundaround.trove"
-version = "$libVersion+$minecraftVersion"
-
-java {
-  toolchain { languageVersion = JavaLanguageVersion.of(25) }
-  withSourcesJar()
+allay {
+  configureForLibrary()
 }
 
-tasks.withType<JavaCompile>().configureEach {
-  options.encoding = "UTF-8"
-  options.release = 25
-}
-
-// Trove targets Minecraft 26.1+: named names are runtime-stable, no remap needed.
-extensions.extraProperties["fabric.loom.disableObfuscation"] = "true"
-
-repositories {
-  maven("https://maven.rnda.dev/releases/") { name = "RoundaroundMaven" }
-}
+sourceSets.main.get().java.srcDir(layout.projectDirectory.dir("../common/src/main/java"))
+sourceSets.main.get().resources.srcDir(layout.projectDirectory.dir("../common/src/main/resources"))
 
 dependencies {
-  minecraft("com.mojang:minecraft:$minecraftVersion")
-  modImplementation("net.fabricmc:fabric-loader:$loaderVersion")
-
-  compileOnly("org.jetbrains:annotations:$jetbrainsAnnotationsVersion")
-  compileOnly("me.roundaround:allay-gradle:$allayApiVersion:api")
-
-  // Bundle this module's common output into the published Fabric JAR (§13.5).
-  val commonProj = project(":${project.parent!!.name}:common")
-  implementation(commonProj)
-  include(commonProj)
-}
-
-publishing {
-  publications {
-    create<MavenPublication>("maven") {
-      from(components["java"])
-      groupId = project.group.toString()
-      artifactId = base.archivesName.get()
-      version = project.version.toString()
-    }
-  }
-  repositories {
-    maven {
-      name = "RoundaroundMaven"
-      url = uri("https://maven.rnda.dev/releases/")
-      credentials(PasswordCredentials::class)
-    }
-  }
+  // declared per-module — see §5
 }
 ```
 
-`fabric.loom.disableObfuscation` switches off the remap pass — Trove targets Minecraft
-26.1+, where named names are runtime-stable. The NeoForge and Forge equivalents apply
-the corresponding flag in their toolchain.
+There is **no** Loom plugin, no Architectury plugin, no fabric-loom, no
+ForgeGradle/NeoGradle. Allay alone provides the toolchain.
 
-### 13.3. `gradle.properties`
+### 4.2. Properties
 
-```
-org.gradle.jvmargs=-Xmx8G
-org.gradle.parallel=true
+Each subproject's `gradle.properties` carries:
 
-libVersion=1.0.0
-minecraft_version=26.1
-loader_version=0.18.5
-fabric_version=0.144.3
-neoforge_version=...
-forge_version=...
-allay_api_version=1.0.0
-jetbrains_annotations_version=24.1.0
-```
-
-Maven publishing credentials read from `selfHostedMavenUser` / `selfHostedMavenPass`
-project properties (or the team's standard names).
-
-### 13.4. `BundleInfo` generation
-
-The `BundleInfo` class is generated at compile time from project properties so its
-values cannot drift from `gradle.properties`. Defined in `trove-common.gradle.kts`
-(every `common` subproject can opt in; only `core/common` actually wires it into the
-source set):
-
-```kotlin
-val generateBundleInfo by tasks.registering {
-  val outDir = layout.buildDirectory.dir("generated/sources/bundleInfo/java")
-  outputs.dir(outDir)
-
-  val libVersion = project.version.toString().substringBefore("+")
-  val mcVersion = project.providers.gradleProperty("minecraft_version").get()
-
-  inputs.property("libVersion", libVersion)
-  inputs.property("minecraftVersion", mcVersion)
-
-  doLast {
-    val pkgDir = outDir.get().asFile.resolve("me/roundaround/trove/gen")
-    pkgDir.mkdirs()
-    pkgDir.resolve("BundleInfo.java").writeText("""
-      package me.roundaround.trove.gen;
-
-      public final class BundleInfo {
-        public static final String MOD_ID = "trove";
-        public static final String GROUP_ID = "me.roundaround.trove";
-        public static final String VERSION = "$libVersion";
-        public static final String MINECRAFT_VERSION = "$mcVersion";
-        public static final String FULL_VERSION = VERSION + "+" + MINECRAFT_VERSION;
-        public static final String LOADER = "fabric";
-
-        private BundleInfo() {}
-      }
-    """.trimIndent())
-  }
-}
-
-sourceSets.main { java.srcDir(generateBundleInfo) }
-```
-
-The shipped `LOADER = "fabric"` is the default in the published binary. Each loader's
-standalone-run harness regenerates `BundleInfo` with its own `LOADER` value
-(`"neoforge"`, `"forge"`) so `:core:neoforge:runClient` sees the right value without
-changing the shipped binary.
-
-### 13.5. Common-into-loader bundling
-
-`common` is not a published artifact. Its compiled output is bundled into each
-loader-specific JAR using the loader's normal "include this project" mechanism:
-
-- **Fabric:** Loom's `include(project(":..."))` plus `implementation`.
-- **NeoForge:** the equivalent in NeoGradle / ModDevGradle (typically a configuration
-  that gets folded into the assembled JAR).
-- **Forge:** the equivalent in ForgeGradle.
-
-The result is that `me.roundaround.trove:trove-core-fabric` contains both `common`'s
-and `fabric`'s classes. This is the simplest model for consumers: one artifact per
-module per loader; no `common` JAR to chase.
-
-### 13.6. Published artifacts
-
-Per module, six artifacts per version:
-
-```
-me.roundaround.trove:trove-core-fabric:{libVersion}+{mcVersion}              (binary)
-me.roundaround.trove:trove-core-fabric:{libVersion}+{mcVersion}:sources      (sources)
-me.roundaround.trove:trove-core-neoforge:{libVersion}+{mcVersion}            (binary)
-me.roundaround.trove:trove-core-neoforge:{libVersion}+{mcVersion}:sources    (sources)
-me.roundaround.trove:trove-core-forge:{libVersion}+{mcVersion}               (binary)
-me.roundaround.trove:trove-core-forge:{libVersion}+{mcVersion}:sources       (sources)
-```
-
-Times six modules.
-
-### 13.7. JAR shape
-
-Every published binary JAR must contain:
-
-- `.class` files in the natural `me.roundaround.trove.*` package family (plus the
-  loader subpackage `me.roundaround.trove.{loader}.*`). Do **not** pre-rewrite to a
-  private namespace — the Allay plugin's Shadow step on the consumer side handles
-  relocation.
-- Resources under `assets/trove/...`. Do **not** pre-rewrite the path prefix.
-- Lang files at `assets/trove/lang/{lang}.json` with `${modId}` placeholders preserved
-  (not pre-expanded).
-- Mixin config files at the JAR root, listed in the loader's manifest's mixins block.
-  The `package` field references the library's own package.
-- `me.roundaround.trove.gen.BundleInfo.class` with library-default values.
-- A standalone manifest at the JAR root (`fabric.mod.json` /
-  `META-INF/neoforge.mods.toml` / `META-INF/mods.toml`) identifying the module as a
-  runnable mod for development.
-- `META-INF/services/me.roundaround.trove.platform.PlatformServices` plus the
-  implementation class for that loader.
-
-`@Mixin`, `@Entrypoint`, `@MixinEnv`, and `@InjectedInterface` annotations on library
-types must survive into the published binary at class-file retention so the
-consumer-side ASM scan can read them. The Allay plugin's `:api` annotation retentions
-already provide this — no extra build configuration needed.
-
-### 13.8. Access transformers vs. classtweaker
-
-Where the library needs to widen visibility on vanilla members, each loader subproject
-ships the loader's appropriate mechanism:
-
-- **Fabric:** `*.classtweaker` file referenced from `fabric.mod.json`.
-- **NeoForge:** `META-INF/accesstransformer.cfg`.
-- **Forge:** `META-INF/accesstransformer.cfg`.
-
-The widening rules are sourced once from a `common`-side input (e.g.,
-`modules/{X}/common/src/main/resources/widenings.txt`) and translated into each
-loader's format by a small generator task in the convention plugin. Library code in
-`common` then calls the widened members without each loader subproject having to
-author the AT or classtweaker by hand.
-
-### 13.9. Convenience tasks
-
-The convention plugins define a few aliases for common workflows:
-
-- `publishLocal` — publish all artifacts to Maven Local. Useful for the consumer-side
-  Allay plugin's `local = true` resolution mode during cross-repo development.
-- `publishRelease` — publish all artifacts to the release Maven repo. Requires
-  credentials.
-- Each loader subproject's standard `runClient` / `runServer` tasks from the loader
-  toolchain run that module standalone (§15).
-
-## 14. Consumer-side integration
-
-This section describes the contract the Allay plugin honors when bundling Trove into
-a consumer mod's JAR. It is reproduced here so the library knows what shape its output
-must satisfy. The plugin's internals are not Trove's responsibility, but the
-contract — what the plugin reads from the JAR and what it does with it — defines what
-the library must publish.
-
-### 14.1. Resolution
-
-For each Trove module the consumer selects, the Allay plugin resolves
-`me.roundaround.trove:trove-{moduleId}-{loader}:{libVersion}+{mcVersion}` on a
-detached, **non-transitive** configuration. POM-level inter-module dependencies are
-ignored — the consumer must select every module they want directly.
-
-The plugin's DSL on the consumer side looks like:
-
-```kotlin
-allay {
-  trove {
-    version = "1.0.0"
-    local = true   // also resolve from Maven Local with an exclusive content filter
-    modules.set(setOf(TroveModule.CORE, TroveModule.GUI))
-  }
-}
-```
-
-The consumer's chosen loader (`fabric` / `neoforge` / `forge`) is set at the plugin
-level and the plugin appends the loader suffix to each module ID when forming the
-dependency notation.
-
-### 14.2. What the plugin does with each resolved JAR
-
-1. **Reads** the JAR's loader manifest to enumerate the module's mixin configs.
-2. **Scans** the JAR's classes for Allay-plugin annotations (`@Entrypoint`, `@Mixin`,
-   `@MixinEnv`, `@InjectedInterface`) and folds them into the consumer's annotation
-   inventory.
-3. **Reads** the JAR's lang files; expands `${modId}` against the consumer's mod ID;
-   merges into the consumer's lang outputs.
-4. **Generates** a consumer-specific `BundleInfo` class in the consumer's source set
-   with consumer values; configures Shadow to exclude Trove's stub from the bundled
-   JAR.
-5. **Shadow-bundles** the JAR into the consumer JAR, applying:
-   - **Class relocation:** `me.roundaround.trove` →
-     `{consumerGroupId}.{consumerModId}.trove`.
-   - **Asset path rewrite:** `assets/trove/` → `assets/{consumerModId}/`.
-   - **Mixin config file rename:** `trove-{moduleId}.mixins.json` →
-     `{consumerModId}.trove-{moduleId}.mixins.json`.
-   - **Mixin config text rewrite:** any occurrence of `me.roundaround.trove` in
-     `*.mixins.json` files at the JAR root is replaced with
-     `{consumerGroupId}.{consumerModId}.trove`. (Shadow's class relocation only
-     touches bytecode; this `doLast` text pass handles the JSON `package` field.)
-   - **Loader manifest text rewrite:** same replacement in the consumer's loader
-     manifest.
-   - **Service file relocation:** `META-INF/services/me.roundaround.trove.*` is
-     renamed and its contents rewritten to match the relocated package.
-   - **Exclusions:** Trove's loader manifest, lang files (already merged), and
-     `BundleInfo` stub are excluded from the bundled output.
-
-### 14.3. Net runtime placement in the consumer JAR
-
-| Kind | Location |
+| Property | Value |
 |---|---|
-| Classes | `{consumerGroupId}/{consumerModId}/trove/...` |
-| Mixin configs | JAR root, named `{consumerModId}.trove-{moduleId}.mixins.json` with relocated `package` field |
-| Assets | `assets/{consumerModId}/...` (the original `trove` namespace does not appear) |
-| Lang | Merged into consumer's lang files; `${modId}` expanded; `trove.*` keys carried along as unreachable noise |
-| `BundleInfo` | At `{consumerGroupId}/{consumerModId}/trove/gen/BundleInfo.class` with consumer values |
-| Loader manifest | The consumer's own; Trove's is excluded |
-| `PlatformServices` impl | Carried along as a relocated class with its `META-INF/services/` file rewritten |
+| `group_id` | `me.roundaround` |
+| `mod_id` | `trove-{loader}-{module}` |
+| `mod_version` | the Trove version (shared across modules and loaders) |
+| `minecraft_version` | `26.1` (or higher) |
+| `loader_version` | per-loader |
 
-### 14.4. Implicit contracts the library must honor
+The root `gradle.properties` carries the shared `group_id`, `mod_version`, and
+`minecraft_version`; each subproject inherits these and overrides `mod_id` and
+`loader_version` locally.
 
-These are the assumptions the library must satisfy for the consumer-side pipeline to
-work:
+### 4.3. Annotations directory
 
-1. **The library is consumed as a binary.** No source files appear in the consumer's
-   source set. No annotation processing happens on library source at consumer build
-   time.
-2. **The package `me.roundaround.trove` is the published package** but **not** the
-   package present in the shipped consumer JAR. Library code must therefore not
-   reflectively depend on its own package name.
-3. **`${modId}` is the only honored token in lang files.** No other substitutions
-   happen.
-4. **Asset paths under `assets/trove/...` are rewritten at consumer JAR-assembly
-   time.** Library code that wants to reference these paths at runtime uses
-   `BundleInfo.MOD_ID`, never the literal `"trove"`.
-5. **Mixin configs are discovered through the loader manifest.** A mixin config not
-   listed in the manifest is silently dropped.
-6. **The library learns the consumer mod's identity through `BundleInfo`.** No other
-   indirection is supported — there is no plugin-generated `Constants` class to
-   reference.
+Trove uses Allay's published API jar (Allay SPEC §7) for its own annotations.
+The `me.roundaround.trove.*` namespace introduces no new annotations of its
+own; mixin-environment overrides use Allay's `@MixinEnv`, interface injection
+uses Allay's `@InjectedInterface`, and entrypoint discovery uses Allay's
+`@Entrypoint`. This keeps the consumer's mental model uniform — one annotation
+set across the consumer's own mod code and across Trove's bundled bytecode.
 
-## 15. Standalone runnability
+### 4.4. Loader manifests authored in-tree
 
-Each module under each loader is independently runnable as its own mod via the loader
-toolchain's standard tasks:
+Because library mode disables `populateModResources`:
 
-- `./gradlew :core:fabric:runClient`
-- `./gradlew :core:neoforge:runClient`
-- `./gradlew :core:forge:runClient`
+- **Fabric subprojects** ship a hand-authored `fabric.mod.json` at
+  `modules/{module}/fabric/src/main/resources/fabric.mod.json` declaring
+  the mod's `id`, dependencies (loader, MC), and the mixin config files
+  it ships. Trove's Fabric loader-glue code lives under
+  `me.roundaround.trove.fabric.*`.
+- **NeoForge subprojects** ship a `META-INF/neoforge.mods.toml` (or whichever
+  manifest filename current NeoForge 26.1+ uses) declaring the same. NeoForge
+  loader-glue code lives under `me.roundaround.trove.neoforge.*`.
 
-Standalone runnability is a hard requirement; Trove uses standalone runs as the
-primary integration smoke test.
+Both manifests reference Trove's mod ID (`trove-{loader}-{module}`) — but
+in the *consumer's* bundled output, the manifest is excluded entirely (Allay
+SPEC §5.4 step 5 / §5.9: library FMJs are not folded into the consumer FMJ;
+the library is not a separately-loaded mod). The hand-authored manifest exists
+only so Trove's modules can be loaded standalone for development and integration
+testing.
 
-For a standalone run to work:
+---
 
-1. The loader subproject's manifest is valid, with `id: "trove-{moduleId}"` (or just
-   `trove` for `core`) and the module's mixin configs in the loader's mixins array.
-2. `BundleInfo`'s shipped defaults make standalone runs work without consumer-side
-   bundling. The standalone-run harness regenerates `BundleInfo` with the harness's
-   `LOADER` value (§13.4).
-3. Lang files contain enough `trove.*` keys to render any standalone-only UI;
-   `${modId}.*` keys remain unexpanded and dead in standalone mode (acceptable).
-4. Asset references in code use `BundleInfo.MOD_ID`; standalone, this is `"trove"`,
-   so identifiers resolve to `assets/trove/...` as expected.
+## 5. Modules
 
-The Allay plugin is **not** involved in standalone runs. If a standalone run requires
-the plugin to produce something (e.g., an annotation-discovered entrypoint), that
-something is also listed in the loader subproject's manifest — see §11.4 on the
-double-listing rule.
+Each module section below lists: the module's purpose, its public API surface
+(as it must appear at `me.roundaround.trove.*`), the loader-side concerns each
+loader subproject must implement to honor that surface, and any inter-module
+dependencies. Implementation details inside the package — concrete classes,
+helpers — are not enumerated here unless they form part of the public API.
 
-## 16. Reusing code from roundalib
+### 5.1. `core`
 
-Trove inherits the API surface and substantive implementation of roundalib
-([github.com/Roundaround/mc-fabric-roundalib](https://github.com/Roundaround/mc-fabric-roundalib)).
-The original repository is the source of truth for *what each module does*; this spec
-is the source of truth for *how Trove builds and ships*.
+**Purpose:** Cross-cutting utilities and adapters used by every other module.
 
-### 16.1. What to lift directly
+**Public API (`me.roundaround.trove.*`):**
 
-Loader-neutral code that does not import Fabric APIs is ready to go with only a
-package rename. Examples from roundalib that should land in `common` with minimal
-change:
+- `Trove` — module-level entry holding the shared `Logger` and version
+  constants. No `implements ModInitializer` — that lives in the loader subprojects.
+- `util.PathAccessor` — abstraction over the runtime's game-dir / config-dir
+  resolution. Public methods take a string path and return a `Path` resolved
+  against the runtime root. The implementation is provided per loader and
+  registered at loader bootstrap time via a `PathAccessor.bootstrap(impl)`
+  call from the loader subproject; consumer mods never call `bootstrap`
+  directly.
+- `util.LoggerOutputStream` — `OutputStream` adapter that forwards lines to a
+  given `Logger` at a given level. Loader-neutral.
+- `event.ClientLifecycle` — coarse client-lifecycle event surface (`onStart`,
+  `onTick`, `onResourceReload`). Loader subprojects bind these to the loader's
+  native event mechanism (Fabric's `ClientLifecycleEvents`/`ClientTickEvents`/
+  `ResourceManagerHelper`; NeoForge's `IEventBus` lifecycle events). Consumer
+  mods interact only with `ClientLifecycle.subscribe(…)`.
+- `event.ScreenInput` — keyboard/mouse hooks at the `Screen` layer. Backed by
+  loader-side code that, on Fabric, uses a mixin into `Screen` and on NeoForge,
+  uses NeoForge's `ScreenEvent` hooks. Consumer mods see only the loader-neutral
+  callback registration.
+- `env.Env` — enum `{ CLIENT, SERVER }` with a single accessor
+  `Env.current()`. Loader-side glue populates the value at bootstrap. Replaces
+  every `EnvType`/`Dist` reference in legacy RoundaLib.
 
-- `me.roundaround.roundalib.observables.*` → `me.roundaround.trove.observables.*`.
-  Pure JVM.
-- `me.roundaround.roundalib.config.*` (the schema and IO portions) →
-  `me.roundaround.trove.config.*`. May reference `net.minecraft.*`; that's allowed
-  in `common`.
-- `me.roundaround.roundalib.util.*` → `me.roundaround.trove.util.*`. Most utilities,
-  including `PathAccessor`, `LoggerOutputStream`, `BuiltinResourcePack`.
-- GUI layout primitives and widgets that don't import Fabric APIs.
+**Loader-side concerns:**
 
-### 16.2. What to lift with a compatibility-layer rewrite
+- **Fabric:** a `ModInitializer` that calls `PathAccessor.bootstrap(...)`,
+  `Env.bootstrap(EnvType.SERVER → Env.SERVER, …)`, and registers the
+  `ClientLifecycle`/`ScreenInput` adapters. Mixins as needed for `Screen` input
+  hooks. `fabric.mod.json` declares its entrypoint.
+- **NeoForge:** equivalent `IModEntryPoint` (or whatever NeoForge 26.1+ calls
+  it) doing the same registration, using NeoForge's event bus. Mixins as
+  needed for screen hooks (only if NeoForge doesn't expose the equivalent
+  hook natively).
 
-Code that imports `net.fabricmc.api.*` or `net.fabricmc.fabric.api.*` needs each
-import resolved per §8:
+**Dependencies:** none on other Trove modules.
 
-- **Fabric API event holders** (roundalib's `MinecraftClientEvents`,
-  `ResourceManagerEvents`, `ScreenInputEvent`). Lift the *shape* (the event types,
-  the callback interfaces) into `common` and replace the Fabric `Event` /
-  `EventFactory` types with Trove's own (§8.2). Add a `common` Mixin that fires the
-  new event from inside the relevant vanilla code path.
-- **`net.fabricmc.api.Environment`-gated classes.** Drop the annotation; gate runtime
-  access through `Platform.get().isClient()` (§8.1).
-- **`ModInitializer` / `ClientModInitializer`.** Move the `onInitialize` body into a
-  `common` `init()` method; have each loader subproject's `Trove{Loader}Initializer`
-  call it.
-- **Fabric API networking.** Move channel registration through the
-  `PlatformServices.networkChannels()` accessor (§8.1).
+### 5.2. `observables`
 
-### 16.3. What to lift with manifest and resource changes
+**Purpose:** Reactive observable/subject/computed primitives, used by `config`
+and `config-gui` for change propagation.
 
-- **`fabric.mod.json`** lifts into the new `fabric` subproject of each module; mod ID
-  changes from `roundalib` to `trove` (or `trove-{moduleId}`). The NeoForge and Forge
-  equivalents are authored fresh.
-- **Mixin configs** lift into each module's `common` resources, renamed from
-  `roundalib-{moduleId}.mixins.json` to `trove-{moduleId}.mixins.json`. The `package`
-  field changes to `me.roundaround.trove.mixin.*`.
-- **Assets** lift from `assets/roundalib/...` to `assets/trove/...`.
-- **Lang files** lift directly; the `${modId}` placeholder convention is unchanged.
-  Replace any literal `roundalib.*` keys with `trove.*` keys.
+**Public API:**
 
-### 16.4. What to discard
+- `observable.Observable<T>` — read-only reactive value.
+- `observable.Subject<T>` — read/write reactive value (`Observable<T>` extension).
+- `observable.Computed<T>` — derived observable.
+- `observable.Subscription` — handle returned by `subscribe(...)` for unsubscribe.
+- `observable.Mapper`, `observable.Tuple` — helper types for combining
+  observables.
 
-- **The custom Gradle plugin scaffolding** in roundalib's per-module
-  `build.gradle.kts` (the `id("roundalib-gradle")` block and `configureForLibrary()`
-  call). Trove uses the convention plugin family in §13 instead.
-- **The `Constants`-class indirection** roundalib used to learn the consumer mod ID
-  at runtime. Trove uses `BundleInfo` (§9).
-- **`${modId}` substitution outside lang files** (roundalib's plugin used to expand
-  it in arbitrary resources during extraction). Trove honors `${modId}` in lang
-  files only; everything else uses `BundleInfo` lookups in code.
-- **Defensive mixin config file name prefixing.** The Allay plugin renames at
-  consumer build time; the library uses natural names.
+**Loader-side concerns:** none. The module is pure Java with no Mojang or
+loader references; both `:fabric:` and `:neoforge:` subprojects compile the
+same common sources with no loader-specific glue, no mixins, and no event-bus
+adapters. Both loader artifacts exist solely to satisfy the
+single-loader-per-consumer rule (§3.5) — a consumer pulling
+`trove-fabric-observables` gets bytecode-identical content to what a NeoForge
+consumer pulls, repackaged under the Fabric-axis coordinates.
 
-### 16.5. Recommended bootstrap order
+**Dependencies:** none.
 
-1. **Stand up the multi-loader project skeleton.** `settings.gradle.kts`, the
-   four-plugin `buildSrc` convention plugin family, one module: `core` with all four
-   subprojects.
-2. **Wire up a minimal `core/common`** with `BundleInfo`, the `Platform` interface,
-   and a no-op `Trove{Loader}Initializer` per loader subproject.
-3. **Confirm the standalone harnesses work.** `:core:fabric:runClient`,
-   `:core:neoforge:runClient`, `:core:forge:runClient` should each launch a
-   vanilla-feeling client with the empty Trove core mod loaded.
-4. **Confirm publishing.** `./gradlew publishToMavenLocal` should produce six
-   well-formed artifacts under `me.roundaround.trove:trove-core-{loader}`.
-5. **Bring up a minimal consumer mod** in a sibling repo that selects `core` through
-   the Allay plugin and verify the bundled output (relocation, asset paths,
-   `BundleInfo` replacement).
-6. **Lift modules in dependency order:** `observables` (independent); then `gui`,
-   `config`, `network` (depend on `core`); then `config-gui` (depends on `gui` +
-   `config`).
-7. **For each lifted module, work through §16.1–§16.3 file by file.** Start with the
-   pure-JVM and Minecraft-only files (§16.1) to get the module compiling. Resolve
-   Fabric-coupled files (§16.2) one at a time, choosing Strategy A or Strategy B per
-   call site. Author the per-loader manifests last.
-8. **At each module's milestone**, confirm standalone runs under all three loaders
-   and a downstream consumer build under at least one loader.
+### 5.3. `config`
+
+**Purpose:** Strongly-typed config option model, file-backed stores
+(game-scoped and world-scoped), serialization (JSON, JSONC, Properties, YAML,
+TOML), pending/saved-value listeners.
+
+**Public API:**
+
+- `config.option.ConfigOption<T>` and concrete subclasses:
+  `BooleanConfigOption`, `IntConfigOption`, `FloatConfigOption`,
+  `StringConfigOption`, `EnumConfigOption<E>`, `PositionConfigOption`,
+  `StringListConfigOption`.
+- `config.value.*` — value types used by options: `Position`, `Difficulty`,
+  `GameMode`, `GuiTheme`, `GuiAlignment`, `GuiAlignmentWithCenter`, `EnumValue`.
+- `config.manage.ModConfig` and `ModConfigImpl` — the consumer-facing mod
+  config root. Holds a `ConfigStore`, a list of options, and the listener wiring.
+- `config.manage.store.ConfigStore` and concrete stores:
+  `FileBackedConfigStore`, `ReadOnlyFileStore`, `GameScopedFileStore`,
+  `WorldScopedFileStore`.
+- `config.io.ConfigSerializer` and concrete serializers:
+  `JsoncSerializer`, `PropertiesSerializer`, `YamlSerializer`, `TomlSerializer`.
+- `config.io.ConfigDoc` — schema/doc emission.
+- `config.panic.Panic` and concrete panics: `IllegalStatePanic`,
+  `IllegalArgumentPanic`. The library uses these instead of throwing raw
+  unchecked exceptions, so a consumer can install a panic handler.
+- `config.PendingValueListener`, `config.SavedValueListener`, `config.ConfigPath`,
+  `config.ConnectedWorldContext`.
+
+**Loader-side concerns:**
+
+- **Fabric:** hooks into Fabric's server-lifecycle and connected-world events
+  to drive `ConnectedWorldContext` and `WorldScopedFileStore`. No public API
+  consequence.
+- **NeoForge:** equivalent NeoForge event subscriptions.
+
+Both loaders use `me.roundaround.trove.PathAccessor` (from `core`) to resolve
+the config-dir; the `core` module's loader subproject is responsible for
+bootstrapping that.
+
+**Dependencies:** `core`, `observables`.
+
+### 5.4. `gui`
+
+**Purpose:** GUI primitives: layout containers, widget building blocks,
+icon/texture sprites, drawable widget bases, screen scaffolding.
+
+**Public API:**
+
+- `client.gui.layout.*` — `LayoutHook`, `LayoutHookWithParent`,
+  `SizableLayoutWidget`, `WrapperLayoutWidget`, `NonPositioningLayoutWidget`,
+  `FillerWidget`. Plus subpackages:
+  - `linear.LinearLayoutWidget`, `LinearLayoutCellConfigurator` —
+    horizontal/vertical layout.
+  - `screen.ThreeSectionLayoutWidget` — header/body/footer screen layout.
+- `client.gui.widget.*` — concrete widgets: `IntSliderWidget`,
+  `FloatSliderWidget`, `IconButtonWidget`, `ResponsiveGridWidget`,
+  `ToggleWidget`, `ParentElementEntryListWidget`, `EmptyWidget`,
+  `FlowListWidget`, `NarratableEntryListWidget`, `TooltipWidget`. Plus
+  `widget.drawable.*`: `HorizontalLineWidget`, `LabelWidget`, `DrawableWidget`,
+  `FrameWidget`, `CrosshairWidget`.
+- `client.gui.screen.*` — `BaseScreen`, `ScreenParent`.
+- `client.gui.icon.*` — `Icon`, `BuiltinIcon` (the suite of bundled
+  `assets/trove/textures/gui/sprites/icon/trove/*.png` icons), `CustomIcon`.
+- `client.gui.util.*` — `Alignment`, `Axis`, `Coords`, `Dimensions`, `FloatRect`,
+  `FourSided`, `GuiUtil`, `IntRect`, `Spacing`.
+- `client.gui.render.state.*` — render-state types like
+  `HorizontalColoredQuadGuiElementRenderState`.
+
+**Loader-side concerns:**
+
+- **Fabric:** a `GuiGraphicsExtractorAccessor` mixin (or its 26.1+ equivalent)
+  exposing `ScissorStack` so widget code can manipulate the scissor state.
+  Class-tweaker / accessor declaration as needed (the legacy
+  `roundalib-gui.classtweaker` exposing `GuiGraphicsExtractor$ScissorStack`
+  carries over verbatim).
+- **NeoForge:** equivalent accessor mixin for NeoForge's analogous internal
+  state.
+
+The public widget API references only `net.minecraft.client.gui.*`. The
+accessor mixin lives in `me.roundaround.trove.{loader}.mixin.*` and is invoked
+internally by `GuiUtil` (or similar) — never by consumer mods.
+
+**Dependencies:** none on other Trove modules. (The legacy `gui` module has no
+dependencies on `core`/`observables`; this stays.)
+
+### 5.5. `config-gui`
+
+**Purpose:** Editor screens and widgets for displaying and mutating
+`ModConfig` instances at runtime.
+
+**Public API:**
+
+- `client.gui.screen.ConfigScreen`, `ConfigOptionSubScreen`, `PositionEditScreen`.
+- `client.gui.widget.config.*` — `Control` (interface), `ControlRegistry`,
+  concrete controls (`IntTextControl`, `FloatTextControl`, `IntSliderControl`,
+  `FloatSliderControl`, `ToggleControl`, `EnumCycleControl`, `SubScreenControl`,
+  `TextControl`), and the list-widget host `ConfigListWidget`.
+
+**Loader-side concerns:** none beyond what `core` and `gui` provide. Both
+loader subprojects compile the same common sources with no additional glue.
+
+**Dependencies:** `config`, `gui`, `observables`.
+
+### 5.6. `network`
+
+**Purpose:** Networking helpers — packet codec utilities, request/response
+tracking.
+
+**Public API:**
+
+- `network.TrovePacketCodecs` — codec utilities.
+- `network.request.RequestTracker`, `network.request.ServerRequest` — request
+  ID issuance and response correlation.
+
+**Loader-side concerns:** the public API references only Mojang's networking
+types (`net.minecraft.network.codec.PacketCodec`, etc.). Loader-side
+registration of channel adapters happens at the consumer mod's layer; Trove
+provides primitives, not wiring. (If 26.1+ Mojang networking is uniform enough
+across loaders that no adapter is needed, the loader subprojects compile
+identical bytecode and exist only for axis-coordinate purposes per §3.5.)
+
+**Dependencies:** none.
+
+---
+
+## 6. Consumption Model
+
+A downstream mod that wants to use Trove writes:
+
+```kotlin
+plugins {
+  id("me.roundaround.allay") version "x.y.z"
+}
+
+allay {
+  library {
+    coordinates = "me.roundaround:trove"
+    version = "5.0.0"
+    modules.set(setOf(TroveModule.CONFIG_GUI, TroveModule.NETWORK))
+  }
+}
+```
+
+…and Allay does the rest, per Allay SPEC §5.4 and §5.9. The contract Trove
+makes with Allay is summarized below.
+
+### 6.1. Allay parameterization required
+
+Allay's library identity is currently hardcoded around `me.roundaround:roundalib`
+(Allay SPEC §5.4, §5.9, §"Library bundling has subtle non-obvious behavior" in
+Allay's CLAUDE.md). Trove's adoption requires Allay to parameterize the
+identity:
+
+| Hardcoded today | Parameterized for Trove |
+|---|---|
+| `me.roundaround:roundalib:{module}` artifact pattern | `{coordinates}-{loader}-{module}` |
+| `me.roundaround.roundalib.*` relocation source | `me.roundaround.{libId}.*` derived from the coordinates |
+| `me.roundaround.roundalib.gen.BundleInfo` contract class | `me.roundaround.{libId}.gen.BundleInfo` |
+| `roundalibBundle` configuration name | `{libId}Bundle` |
+| `assets/roundalib/` resource-path rewrite source | `assets/{libId}/` |
+| `*.mixins.json` package field rewrite | unchanged (already content-aware) |
+| `LibModule` enum | a generic interface or a Trove-defined enum |
+
+The parameterization is invisible to existing RoundaLib consumers: Allay
+defaults to the `roundalib` identity if nothing else is set. Trove consumers
+opt into the `trove` identity via the `library.coordinates` DSL field.
+
+For this spec to be implementable without an Allay change, a tracking issue
+must accompany the Trove rewrite that lands the parameterization in Allay
+first.
+
+### 6.2. Module selection and transitive expansion
+
+`TroveModule` enum:
+
+```
+CORE
+OBSERVABLES
+CONFIG          // depends on CORE, OBSERVABLES
+CONFIG_GUI      // depends on CONFIG, GUI, OBSERVABLES
+GUI
+NETWORK
+```
+
+Allay's `LibModule.expandIds` must encode this dependency graph (§3.4) so that
+selecting `CONFIG_GUI` pulls `CONFIG`, `GUI`, and `OBSERVABLES` automatically.
+Selecting `CONFIG` pulls `CORE` and `OBSERVABLES`. Selecting any module pulls
+nothing else implicitly beyond its declared dependencies.
+
+### 6.3. Loader-axis selection
+
+The consumer's Allay project knows its loader (Fabric vs. NeoForge) from its
+own configuration. Allay forms the per-module artifact coordinates by
+combining:
+
+```
+{coordinates}-{loader}-{module-id}:{libVersion}+{minecraftVersion}
+```
+
+…where `{loader}` is the consumer's loader name. Trove's responsibility is to
+publish those coordinates; Allay's responsibility is to compose them.
+
+### 6.4. What Allay does at the consumer's build (recap)
+
+Verbatim from Allay SPEC §5.4 and §5.9, applied to Trove:
+
+1. Resolves each requested Trove module's binary JAR onto the
+   `troveBundle` configuration (non-transitive past Trove's own module graph).
+2. Generates `me.roundaround.trove.gen.BundleInfo` into the consumer's main
+   source set, with `MOD_ID`, `GROUP_ID`, `VERSION`, `MINECRAFT_VERSION`,
+   `FULL_VERSION` fields. Trove ships its own stub of this class so the modules
+   are compilable standalone; Shadow excludes the stub from the bundled JAR.
+3. Walks the bundled JARs with ASM during `processAnnotations`, picking up
+   Trove's `@Mixin`, `@MixinEnv`, and `@InjectedInterface` declarations, and
+   folding them into the consumer's manifest.
+4. Reads each bundled JAR's `assets/trove/lang/*.json`, expands `${modId}`
+   tokens against the consumer mod's ID, and merges them into the consumer's
+   merged lang at `assets/{modId}/lang/*.json`.
+5. Reads each bundled JAR's manifest (`fabric.mod.json` or
+   `neoforge.mods.toml`), extracts its `mixins` list, rewrites the package
+   field to the relocated namespace, prefixes the file name with `{modId}.`,
+   and emits the renamed file under the consumer's resources. Adds the renamed
+   path to the consumer's manifest `mixins` array. The library's original
+   manifest is excluded from Shadow output.
+6. At Shadow time:
+   - Relocates `me.roundaround.trove.*` → `{groupId}.{modId}.trove.*` in
+     bytecode.
+   - Rewrites `assets/trove/` → `assets/{modId}/`.
+   - Excludes the library's lang files, mixin configs, manifest, and
+     `BundleInfo` stub.
+   - Rewrites text resources (mixin configs) so the relocated package is
+     referenced consistently.
+
+### 6.5. Consumer-visible end state
+
+After the consumer's build:
+
+- Consumer source code that wrote `import me.roundaround.trove.config.option.IntConfigOption;`
+  compiles and runs against the relocated copy at
+  `{groupId}.{modId}.trove.config.option.IntConfigOption`.
+- The mod loader sees one mod (the consumer) with one manifest. Trove is
+  invisible from the loader's perspective — it does not appear in the user's
+  mod list and does not have its own lifecycle.
+- Two consumer mods bundling Trove `5.0.0` and Trove `5.1.0` coexist in the
+  same JVM without classpath collision.
+
+These guarantees come from Allay; Trove's responsibility is to publish JARs
+that satisfy Allay's bundling assumptions (clean public package, asset paths
+under `assets/trove/`, mixin configs declared in the manifest, no stray
+references to bundling-incompatible patterns).
+
+---
+
+## 7. Build & Publication
+
+### 7.1. Build invocation
+
+From the Trove repo root:
+
+```sh
+./gradlew :modules:core:fabric:build
+./gradlew :modules:core:neoforge:build
+./gradlew build                  # builds all (module, loader) pairs
+```
+
+There is no `./gradlew publishMod` workflow at the Trove level — Trove is a
+library, not a hosted mod, so Modrinth/CurseForge publishing (Allay SPEC
+§5.14) is intentionally skipped (`modrinth.projectId` and
+`curseforge.projectId` are not set in any subproject).
+
+Maven publishing follows Allay SPEC §5.8 verbatim. When `selfHostedMavenUser`
+and `selfHostedMavenPass` are set, every subproject's
+`publishMavenPublicationToRoundaroundMavenRepositoryRepository` task is
+configured. A repo-level convenience task `publishAll` aggregates all twelve
+publications.
+
+### 7.2. Variants
+
+Trove does not declare variants. `allay { variants { ... } }` is unused; every
+subproject ships a single base JAR.
+
+### 7.3. Versioning
+
+A single library version (e.g. `5.0.0`) covers all modules across both loaders
+in a release. Per-module independent versioning is out of scope. The full
+artifact version is `{mod_version}+{minecraft_version}` per Allay's composition
+rule.
+
+### 7.4. Sources jars
+
+Allay's `withSourcesJar()` (Allay SPEC §5.1) emits a sources JAR per
+subproject. Trove publishes the sources JAR to Maven for IDE attach. Consumers
+do **not** depend on the sources JAR — the binary JAR is the contract — but
+their IDE may attach the sources for navigation, exactly as for any other
+Maven dependency.
+
+---
+
+## 8. Removed / Replaced from RoundaLib
+
+This section enumerates feature-level differences from the legacy RoundaLib
+that any reader should understand before working in either tree.
+
+| Legacy RoundaLib | Trove |
+|---|---|
+| Single Fabric-only build via `roundalib-gradle` plugin | Allay-driven, Fabric + NeoForge subprojects per module |
+| `me.roundaround.roundalib.*` package | `me.roundaround.trove.*` package |
+| `assets/roundalib/…` resources | `assets/trove/…` resources |
+| `roundalib.mixins.json`, `roundalib-gui.mixins.json` | `trove-{loader}-{module}.mixins.json` per loader subproject |
+| `RoundaLib implements ModInitializer` in `core` (public) | Loader-side bootstrap classes only; public API has no loader entrypoint type |
+| `event.MinecraftClientEvents`, `event.ScreenInputEvent`, `event.ResourceManagerEvents` (Fabric API events) | `event.ClientLifecycle`, `event.ScreenInput` (loader-neutral), backed by per-loader adapters |
+| `BuiltinResourcePack` (Fabric resource-pack API) | Removed; consumer mods register their own resource packs through their loader |
+| `roundalib-gui.classtweaker` (FabricLoom classtweaker format) | Equivalent accessor declared per-loader (Fabric: classtweaker or accessor mixin; NeoForge: NeoForge's accessor format) |
+| Maven id `me.roundaround:roundalib-{module}` | Maven id `me.roundaround:trove-{loader}-{module}` |
+| `mod_id=roundalib`, `mod_id=roundalib-config-gui`, etc. | `mod_id=trove-{loader}-core`, `mod_id=trove-{loader}-config-gui`, etc. |
+| Consumed by downstream mods via `implementation(project(":..."))` or as a Maven sources-shaded artifact | Consumed only via Allay's `library { … }` DSL, which resolves binary JARs from Maven |
+
+The legacy `roundalib-gradle` Gradle plugin is retired entirely. Its
+responsibilities are now split between Allay (build, publish, resource
+population, annotation scanning, library bundling) and Trove's per-subproject
+`build.gradle.kts` (source-merge, dependency declarations).
+
+---
+
+## 9. Open Questions / Out-of-Scope
+
+These are explicitly *not* answered by this spec; they need decisions before
+or during implementation.
+
+1. **NeoForge mixin format.** NeoForge 26.1+'s mixin/accessor declaration
+   format is whatever ships at the targeted version. The `gui` module's
+   accessor mixin needs a NeoForge-specific authoring path; if NeoForge exposes
+   `GuiGraphicsExtractor$ScissorStack` natively at 26.1, the NeoForge subproject
+   omits the accessor. This is determined at implementation time, not here.
+
+2. **Quilt (or other loader) addition.** Adding a third loader follows the
+   pattern in §3 — a new `{loader}/` subproject per module, identical
+   common-source merge — but is not part of the v1 release.
+
+3. **Cross-loader integration testing.** Whether Trove's CI runs an end-to-end
+   "build a sample consumer mod for Fabric" + "for NeoForge" smoke test is
+   a CI choice, not a contract choice. The contract is per-subproject
+   `./gradlew build` succeeding.
+
+4. **Sample mod / documentation.** A consumer-facing README, migration guide
+   from RoundaLib, and an example consumer project are valuable but outside
+   this spec's scope.
+
+5. **API stability guarantees.** Trove's public API is loader-neutral by
+   construction (§2.1), but whether the v1 release is itself ABI-stable across
+   subsequent v1.x releases is a release-management choice, not a
+   construction-time invariant.
+
+---
+
+## 10. Implementation Phasing (informational)
+
+A reasonable order for the rewrite, end-to-end:
+
+1. Land Allay's library-identity parameterization (§6.1). Without this Trove
+   cannot bundle, even though it can publish.
+2. Stand up the Trove repo skeleton: settings, root `gradle.properties`, the
+   `modules/{module}/{common,fabric,neoforge}/` layout, and one Allay-applied
+   subproject (e.g. `modules/observables/fabric`) to validate the build.
+3. Port `observables` (loader-trivial), then `core`, then `network` — the
+   modules with the lightest loader-side glue.
+4. Port `gui`, including the accessor mixin per loader.
+5. Port `config`, then `config-gui`.
+6. Wire the per-module loader-side manifests, the inter-module dependency
+   declarations, and the Maven publication aggregator.
+7. Build a sample consumer mod against published Trove artifacts and verify
+   Allay's bundling, relocation, lang merge, and mixin merge produce a working
+   mod for both Fabric and NeoForge.
+
+Each step is a discrete, committable unit. None of them is "rewrite all six
+modules at once."

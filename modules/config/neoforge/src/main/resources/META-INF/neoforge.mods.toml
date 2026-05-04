@@ -1,0 +1,37 @@
+modLoader = "javafml"
+loaderVersion = "[26,)"
+license = "MIT"
+
+[[mods]]
+modId = "trove-neoforge-config"
+version = "5.0.0+26.1"
+displayName = "Trove (NeoForge) — config"
+description = "Strongly-typed config option model and file-backed stores for Trove. Stripped at consumer bundle time per Allay SPEC §5.4 step 5."
+
+[[dependencies.trove-neoforge-config]]
+modId = "neoforge"
+type = "required"
+versionRange = "[26.0.0,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.trove-neoforge-config]]
+modId = "minecraft"
+type = "required"
+versionRange = "[26.1,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.trove-neoforge-config]]
+modId = "trove-neoforge-core"
+type = "required"
+versionRange = "[5.0.0,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.trove-neoforge-config]]
+modId = "trove-neoforge-observables"
+type = "required"
+versionRange = "[5.0.0,)"
+ordering = "AFTER"
+side = "BOTH"

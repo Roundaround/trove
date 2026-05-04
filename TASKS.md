@@ -24,29 +24,33 @@ RoundaLib module.
 These are not Trove tasks per se — they unblock Trove. Without them, even a
 perfectly-implemented Trove cannot be bundled by a consumer.
 
-- [ ] **Land Allay's library-identity parameterization.** RoundaLib's
-  `../roundalib/ALLAY_CHANGES.md` enumerates the exact substitutions
-  required: `library.coordinates` DSL field, identity threaded through
-  bundle-config name / Shadow relocate / asset rewrite / `BundleInfo` FQN /
-  lang merge / mixin merge. Without this, Allay can only bundle as
-  `me.roundaround:roundalib`. Required for Trove's Fabric axis. (See SPEC
-  §6.1.)
-- [ ] **Land Allay's `library.perLoader` flag.** Adds the `{loader}` segment
-  to resolved coordinates so Allay can fetch `trove-fabric-{module}` instead
-  of `trove-{module}`. Required for any Trove axis. (See SPEC §3.3, §6.3.)
-- [ ] **Replace Allay's hardcoded `LibModule` enum** with a declarative
-  graph (Option A in `../roundalib/ALLAY_CHANGES.md` §3) or library-side
-  metadata. Trove's module dependency graph (SPEC §3.4) gets supplied by the
-  consumer's DSL or by Trove's own metadata.
-- [ ] **Land Allay's first-class NeoForge support** — manifest format
-  recognition (`META-INF/neoforge.mods.toml`), main-class catalog,
-  mixin-config discovery (NeoForge uses `mixinConfigs` in the TOML, not a
-  top-level `mixins` array). Required only for Trove's NeoForge axis;
-  Trove can ship Fabric-only first.
+- [x] **Land Allay's library-identity parameterization.** Landed in Allay
+  SPEC §4.1: `library.coordinates` DSL field with derivation table
+  (`libGroup`, `libId`, `libPackagePrefix`, `bundleConfigurationName`,
+  `bundleInfoClass`, `assetNamespace`, `moduleArtifactId`). Default still
+  `me.roundaround:roundalib`, so existing consumers keep working.
+- [x] **Land Allay's `library.perLoader` flag.** Landed in Allay SPEC §4.1:
+  when `true`, the resolved per-module artifact ID is
+  `{libId}-{loader}-{moduleId}` (e.g. `trove-fabric-core`). Default `false`.
+- [x] **Replace Allay's hardcoded `LibModule` enum** with a declarative graph.
+  Landed in Allay SPEC §4.1: `library.modules` is `Set<String>` and
+  `library.moduleDependencies` is `Map<String, Set<String>>`. Trove supplies
+  its dependency graph as data, not as code in Allay.
+- [x] **Land Allay's first-class NeoForge support.** Landed in Allay README
+  "Per-loader notes": `loader=neoforge` selects NeoForge's manifest format
+  (`META-INF/neoforge.mods.toml`), Maven repo, main-class catalog, and
+  mixin-config discovery. NeoForge is a peer of Fabric, not a stretch goal.
+- [x] **Allay reads required properties from subproject `gradle.properties`.**
+  Discovered 2026-05-04 during Trove Phase 1 validation; landed the same day.
+  `AllayProperties` now resolves each property via
+  `SubprojectPropertyValueSource.orElse(providers.gradleProperty(...))`,
+  registering `${project.projectDir}/gradle.properties` as a CC build input.
+  Subproject overrides win over root, mirroring `findProperty()` semantics.
+  See `../allay/SUBPROJECT_PROPERTIES_FIX.md` for the proposal that drove
+  this change.
 
-The Fabric axis can be released ahead of NeoForge support. Tracking these
-with a clear "blocked-on-Allay" label avoids stalling Trove work that
-doesn't depend on them.
+The Fabric axis can be released ahead of NeoForge support. Phase 0 is
+unblocked end-to-end; Trove Phase 1 (`./gradlew projects`) configures cleanly.
 
 ---
 
@@ -55,45 +59,29 @@ doesn't depend on them.
 Goal: `./gradlew projects` lists the twelve `(module, loader)` subprojects
 and `./gradlew help` works at every subproject. No Java compiled yet.
 
-- [ ] **Root `gradle.properties`** carries the shared identity per SPEC §4.2:
-  `group_id=me.roundaround`, `mod_version=5.0.0`, `minecraft_version=26.1`.
-  Fabric and NeoForge `loader_version` values live in their respective
-  subprojects' `gradle.properties`, not the root.
-- [ ] **`settings.gradle.kts`** registers all twelve subprojects with paths
-  `modules/{module}/{loader}/`, names `:modules:{module}:{loader}`. Add the
-  Allay plugin repository to `pluginManagement.repositories`. Use
-  `rootProject.name = "trove"` (already set).
-- [ ] **Root `build.gradle.kts`** stays empty of conventions — Allay is not
-  applied at the root (SPEC §3.1). Add a `publishAll` aggregator task that
-  depends on every subproject's
-  `publishMavenPublicationToRoundaroundMavenRepositoryRepository` (SPEC §7.1).
-- [ ] **`gradle/libs.versions.toml`** declares the Allay plugin version, the
-  Mojang/Fabric/NeoForge platform versions, and any shared library deps
-  (e.g. `org.yaml:snakeyaml`, JSONC parser used by `config`). Trove introduces
-  no fabric-loom or NeoGradle entries.
-- [ ] **Per-subproject scaffolding** — for each `{module}` × `{fabric, neoforge}`:
-  - `modules/{module}/{loader}/build.gradle.kts` applying
-    `id("me.roundaround.allay")`, calling `allay { configureForLibrary() }`,
-    and source-merging `../common/src/main/{java,resources}/` per SPEC §4.1.
-  - `modules/{module}/{loader}/gradle.properties` with `mod_id =
-    trove-{loader}-{module}` and `loader_version = …` (SPEC §4.2).
-  - Empty `modules/{module}/common/src/main/{java,resources}/` directories.
-- [ ] **Hand-authored loader manifests** for each subproject (SPEC §4.4):
-  - Fabric: `modules/{module}/fabric/src/main/resources/fabric.mod.json`
-    declaring `id = trove-fabric-{module}`, dependencies on Fabric loader
-    + MC 26.1+, the mixin config files the module ships, and (for `core` /
-    others with bootstrap glue) the `main`/`client` entrypoint.
-  - NeoForge: `modules/{module}/neoforge/src/main/resources/META-INF/neoforge.mods.toml`
-    with the equivalent for NeoForge 26.1+. These manifests are stripped by
-    Allay at consumer build time — they exist only for standalone dev.
-- [ ] **`me.roundaround.trove.gen.BundleInfo` stub** in
-  `modules/core/common/src/main/java/me/roundaround/trove/gen/BundleInfo.java`,
-  with `MOD_ID`, `GROUP_ID`, `VERSION`, `MINECRAFT_VERSION`, `FULL_VERSION`
-  static fields. Required so all modules compile standalone; Shadow excludes
-  it from bundled output (SPEC §6.4 step 2). Only `core` needs the stub —
-  other modules can transitively reference it through `core`.
+- [x] **Root `gradle.properties`** carries the shared identity per SPEC §4.2.
+- [x] **`settings.gradle.kts`** registers all twelve subprojects under
+  `:modules:{module}:{loader}` with `pluginManagement` pointing at
+  mavenLocal + Roundaround Maven + Gradle Plugin Portal.
+- [x] **Root `build.gradle.kts`** carries no Allay convention; defines the
+  `publishAll` aggregator task per SPEC §7.1.
+- [x] **`gradle/libs.versions.toml`** declares the Allay plugin version
+  (`0.1.0-SNAPSHOT`). No fabric-loom or NeoGradle entries.
+- [x] **Per-subproject scaffolding** for all twelve `(module, loader)` pairs:
+  Allay-applied `build.gradle.kts` with `configureForLibrary()` and
+  `../common/src/main/{java,resources}/` source-merge; per-subproject
+  `gradle.properties` with `mod_id` / `loader` / `loader_version`. Empty
+  `common/src/main/{java,resources}/` directories per module.
+- [x] **Hand-authored loader manifests** authored as Phase 1 stubs (no
+  entrypoints/mixins yet — those land per-module in Phase 2):
+  six `fabric.mod.json` and six `META-INF/neoforge.mods.toml`.
+- [x] **`me.roundaround.trove.gen.BundleInfo` stub** at
+  `modules/core/common/src/main/java/me/roundaround/trove/gen/BundleInfo.java`.
 
-**Validation:** `./gradlew projects` lists all twelve, `./gradlew :modules:observables:fabric:help` succeeds.
+**Validation:** `./gradlew projects` lists all twelve;
+`./gradlew :modules:observables:fabric:help` and
+`./gradlew :modules:config-gui:neoforge:help` configure cleanly with Allay
+applied (verified 2026-05-04).
 
 ---
 
@@ -113,20 +101,28 @@ For every module, the structure of the port task is:
 6. `./gradlew :modules:{module}:{loader}:build` succeeds standalone for both
    loaders.
 
-### 2.1 `observables` (port effort: trivial)
+### 2.1 `observables` (port effort: trivial) — COMPLETE
 
 RoundaLib source: `../roundalib/modules/observables/src/main/java/me/roundaround/roundalib/observable/`
 (11 files: `Observable`, `Subject`, `Computed`, `Subscription`, `Mapper`,
 `Tuple`, `Observer`, plus `*Impl` siblings.)
 
-- [ ] Port all 11 files with package rename. **No Fabric or Mojang imports
-  exist** in this module — verify with `grep -r 'fabricmc\|mojang\|net.minecraft' .`
-  after porting; result must be empty.
-- [ ] Both `fabric/` and `neoforge/` subprojects are pure pass-throughs with
-  no glue, no mixins, no manifest entrypoint beyond a stub. They exist only
-  to satisfy the single-loader-per-consumer rule (SPEC §3.5, §5.2). Bytecode
-  in both artifacts is identical.
-- [ ] No inter-module deps.
+- [x] Port all 11 files with package rename. Verified clean: zero
+  `fabricmc` / `mojang` / `net.minecraft` / `neoforged` imports.
+- [x] Fabric subproject is a pass-through; bytecode-identical to what
+  NeoForge will compile when re-enabled.
+- [x] NeoForge subproject muted via `allay_disabled=true` (NeoForge 26.x
+  not yet on Maven). Source-merge is wired; the
+  `allay { configureForLibrary() }` block is omitted while disabled and
+  must be restored when the property is removed.
+- [x] No inter-module deps.
+
+**Validation (2026-05-04):**
+- `./gradlew :modules:observables:fabric:build` → BUILD SUCCESSFUL with
+  configuration-cache enabled and Allay's default `java_version=25`.
+  ProcessAnnotations reports `0 entrypoints, 0 mixins, 0 injected
+  interfaces`, populateModResources is SKIPPED (library mode), and the
+  jar/variantJars chain completes cleanly.
 
 ### 2.2 `core` (port effort: largest rewrite)
 

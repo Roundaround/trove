@@ -1,0 +1,44 @@
+modLoader = "javafml"
+loaderVersion = "[26,)"
+license = "MIT"
+
+[[mods]]
+modId = "trove-neoforge-config-gui"
+version = "5.0.0+26.1"
+displayName = "Trove (NeoForge) — config-gui"
+description = "Editor screens and widgets for Trove ModConfig instances. Stripped at consumer bundle time per Allay SPEC §5.4 step 5."
+
+[[dependencies.trove-neoforge-config-gui]]
+modId = "neoforge"
+type = "required"
+versionRange = "[26.0.0,)"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.trove-neoforge-config-gui]]
+modId = "minecraft"
+type = "required"
+versionRange = "[26.1,)"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.trove-neoforge-config-gui]]
+modId = "trove-neoforge-config"
+type = "required"
+versionRange = "[5.0.0,)"
+ordering = "AFTER"
+side = "CLIENT"
+
+[[dependencies.trove-neoforge-config-gui]]
+modId = "trove-neoforge-gui"
+type = "required"
+versionRange = "[5.0.0,)"
+ordering = "AFTER"
+side = "CLIENT"
+
+[[dependencies.trove-neoforge-config-gui]]
+modId = "trove-neoforge-observables"
+type = "required"
+versionRange = "[5.0.0,)"
+ordering = "AFTER"
+side = "CLIENT"

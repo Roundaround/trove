@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "trove-fabric-config-gui",
+  "version": "5.0.0+26.1",
+  "name": "Trove (Fabric) — config-gui",
+  "description": "Editor screens and widgets for Trove ModConfig instances. Stripped at consumer bundle time per Allay SPEC §5.4 step 5.",
+  "license": "MIT",
+  "environment": "client",
+  "depends": {
+    "minecraft": "26.1.*",
+    "fabricloader": ">=0.16.0",
+    "trove-fabric-config": ">=5.0.0",
+    "trove-fabric-gui": ">=5.0.0",
+    "trove-fabric-observables": ">=5.0.0"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "trove-fabric-network",
+  "version": "5.0.0+26.1",
+  "name": "Trove (Fabric) — network",
+  "description": "Networking helpers (packet codecs, request tracker) for Trove. Stripped at consumer bundle time per Allay SPEC §5.4 step 5.",
+  "license": "MIT",
+  "environment": "*",
+  "depends": {
+    "minecraft": "26.1.*",
+    "fabricloader": ">=0.16.0"
+  }
+}

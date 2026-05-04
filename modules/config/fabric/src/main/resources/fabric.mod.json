@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "trove-fabric-config",
+  "version": "5.0.0+26.1",
+  "name": "Trove (Fabric) — config",
+  "description": "Strongly-typed config option model and file-backed stores for Trove. Stripped at consumer bundle time per Allay SPEC §5.4 step 5.",
+  "license": "MIT",
+  "environment": "*",
+  "depends": {
+    "minecraft": "26.1.*",
+    "fabricloader": ">=0.16.0",
+    "trove-fabric-core": ">=5.0.0",
+    "trove-fabric-observables": ">=5.0.0"
+  }
+}

@@ -6,6 +6,14 @@
   "description": "Cross-cutting utilities and adapters used by every Trove module. Stripped at consumer bundle time per Allay SPEC §5.4 step 5.",
   "license": "MIT",
   "environment": "*",
+  "entrypoints": {
+    "main": [
+      "me.roundaround.trove.fabric.TroveFabricEntrypoint"
+    ]
+  },
+  "mixins": [
+    "trove-fabric-core.mixins.json"
+  ],
   "depends": {
     "minecraft": "26.1.*",
     "fabricloader": ">=0.16.0"

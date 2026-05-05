@@ -124,7 +124,7 @@ RoundaLib source: `../roundalib/modules/observables/src/main/java/me/roundaround
   interfaces`, populateModResources is SKIPPED (library mode), and the
   jar/variantJars chain completes cleanly.
 
-### 2.2 `core` (port effort: largest rewrite)
+### 2.2 `core` (port effort: largest rewrite) — SOURCE COMPLETE
 
 RoundaLib source: `../roundalib/modules/core/src/main/java/me/roundaround/roundalib/`
 (11 files across `event/`, `mixin/`, `util/`, plus `RoundaLib.java`.)
@@ -134,61 +134,74 @@ The legacy `core` is fully entangled with Fabric — `ModInitializer`,
 must expose only the loader-neutral surface from SPEC §5.1; everything
 loader-specific gets pushed down into the per-loader subproject.
 
-**Common (loader-neutral) surface to author from scratch (SPEC §5.1):**
+**Validation status (2026-05-04):** all source authored and structurally
+correct, but `./gradlew :modules:core:fabric:build` and
+`:modules:core:neoforge:build` both fail at `compileJava` due to an
+Allay-side classpath gap (loader-bundled libraries — log4j, sponge-mixin
+on Fabric; FML, bus on NeoForge — are not wired to compile classpath).
+Filed at `../allay/LOADER_LIBRARIES_ON_CLASSPATH.md`. Trove's source needs
+no further change.
 
-- [ ] `me.roundaround.trove.Trove` — `LOGGER` + version constants only. No
-  `implements ModInitializer` (this was `RoundaLib.java`'s legacy shape).
-- [ ] `me.roundaround.trove.util.PathAccessor` — interface (or abstract
-  class) with `getGameDir()`, `getConfigDir()`, `getModConfigFile(...)`,
-  `getPerWorldModConfigFile(...)`, etc. Plus a `bootstrap(impl)` static
-  registration point invoked only from loader subprojects. The legacy
-  `ConfigFormat` enum can move with it. RoundaLib's `PathAccessor` is the
-  reference for the method shape; the implementation moves to per-loader.
-- [ ] `me.roundaround.trove.env.Env` — `enum { CLIENT, SERVER }` plus
-  `Env.current()` and a `bootstrap(...)` registration point. Replaces every
-  `EnvType` / `Dist` reference downstream.
-- [ ] `me.roundaround.trove.event.ClientLifecycle` — neutral subscription API
-  for `onStart` / `onTick` / `onResourceReload`. RoundaLib's
-  `MinecraftClientEvents` and `ResourceManagerEvents` collapse into this.
-  Don't expose Fabric's `Event<T>` type — just `subscribe(...)` returning a
-  `Subscription` (reuse `observables.Subscription` so consumers have one type).
-- [ ] `me.roundaround.trove.event.ScreenInput` — neutral keyboard/mouse
-  callback registration. RoundaLib's `ScreenInputEvent` is the reference.
-- [ ] `me.roundaround.trove.util.LoggerOutputStream` — port verbatim;
-  loader-neutral.
+**Common (loader-neutral) surface authored (SPEC §5.1):**
+
+- [x] `me.roundaround.trove.Trove` — `LOGGER` + version constants pulled
+  from `BundleInfo`. No `implements ModInitializer`.
+- [x] `me.roundaround.trove.util.PathAccessor` — interface with
+  game/config/world dir resolution + `bootstrap(impl)` via a private
+  `Holder` static (interfaces can't carry mutable static state directly).
+  `ConfigFormat` enum nested.
+- [x] `me.roundaround.trove.env.Env` — `enum { CLIENT, SERVER }` with
+  volatile `current` + `bootstrap(...)`.
+- [x] `me.roundaround.trove.event.ClientLifecycle` — `onStart` / `onTick` /
+  `onResourceReload(Phase)` static API; `dispatchStart` / `dispatchTick`
+  / `dispatchResourceReload` package-public (loader-internal).
+- [x] `me.roundaround.trove.event.ScreenInput` — `subscribe(Handler)` +
+  `dispatch(Screen, KeyEvent)` (loader-internal).
+- [x] `me.roundaround.trove.event.Subscription` — duplicate of the
+  observables type per §3.4 dep-graph constraint (core has no Trove deps).
+- [x] `me.roundaround.trove.util.LoggerOutputStream` — verbatim port.
 
 **Fabric-side glue (`modules/core/fabric/src/main/java/me/roundaround/trove/fabric/`):**
 
-- [ ] `TroveFabricEntrypoint implements ModInitializer` (Fabric's own type;
-  fine here because this lives in the fabric subproject). On
-  `onInitialize()`: bootstrap `Env`, bootstrap `PathAccessor` (Fabric impl
-  using `FabricLoader.getInstance()`), wire `ClientLifecycle` to Fabric's
-  `ClientLifecycleEvents` / `ClientTickEvents`, wire `ScreenInput` to Fabric's
-  screen-event hook (or a mixin). Wire world-scoping setup
-  (`ServerLifecycleEvents.SERVER_STOPPED`, etc.) into `PathAccessor`.
-- [ ] Port the Fabric mixins from `../roundalib/modules/core/src/main/java/me/roundaround/roundalib/mixin/`
-  (`MinecraftMixin`, `PackMixin`, `ScreenMixin`, `ServerPacksSourceMixin`)
-  into `me.roundaround.trove.fabric.mixin.*`, repointing their callbacks at
-  the new neutral event surface instead of `MinecraftClientEvents` etc.
-  Author `trove-fabric-core.mixins.json` under `src/main/resources/`.
-- [ ] `fabric.mod.json` declares the entrypoint and the mixin config path.
+- [x] `TroveFabricEntrypoint` annotated `@Entrypoint(MAIN)` — bootstraps
+  `Env` from `FabricLoader.getInstance().getEnvironmentType()` and
+  `PathAccessor` from a new `FabricPathAccessor`.
+- [x] `FabricPathAccessor` — wires `ServerLifecycleEvents.SERVER_STOPPED`
+  to clear worldDir; `onWorldSessionCreating(...)` is invoked by
+  `ServerPacksSourceMixin`.
+- [x] Three mixins ported: `MinecraftMixin` (init → dispatchStart;
+  handleKeybinds → dispatchTick), `ScreenMixin` (keyPressed →
+  ScreenInput.dispatch), `ServerPacksSourceMixin` (createPackRepository
+  HEAD/RETURN → dispatchResourceReload + worldDir capture).
+- [x] `trove-fabric-core.mixins.json` authored under `src/main/resources/`
+  with package `me.roundaround.trove.fabric.mixin`.
+- [x] `fabric.mod.json` declares the `main` entrypoint and the mixin config.
 
 **NeoForge-side glue (`modules/core/neoforge/src/main/java/me/roundaround/trove/neoforge/`):**
 
-- [ ] Equivalent NeoForge entrypoint (`@Mod` annotation or
-  `IModEntryPoint` per 26.1+ NeoForge). Same bootstrap responsibilities as
-  Fabric — `Env`, `PathAccessor`, `ClientLifecycle`, `ScreenInput` — using
-  NeoForge's `IEventBus` lifecycle events and `ScreenEvent` hooks. Mixins
-  only if NeoForge doesn't expose the equivalent hooks natively.
-- [ ] `META-INF/neoforge.mods.toml` declares the mod and any mixin configs.
+- [x] `TroveNeoForgeMod` annotated `@Mod("trove-neoforge-core")` —
+  bootstraps `Env` from `FMLEnvironment.dist`, `PathAccessor` from a new
+  `NeoForgePathAccessor`. Wires `FMLClientSetupEvent` →
+  `ClientLifecycle.dispatchStart()` on the mod bus.
+- [x] `NeoForgePathAccessor` — game/config dirs via `FMLPaths`; worldDir
+  populated from `ServerAboutToStartEvent` and cleared by
+  `ServerStoppedEvent` (subscribed via the event bridge).
+- [x] `NeoForgeEventBridge` subscribes on `NeoForge.EVENT_BUS`:
+  `ClientTickEvent.Post → dispatchTick`; `ScreenEvent.KeyPressed.Pre →
+  ScreenInput.dispatch` (cancels event when handler returns true);
+  `ServerAboutToStartEvent` / `ServerStoppedEvent` → world-dir tracking.
+- [x] `loader_version` updated to `26.1.2.41-beta` (NeoForge's MC 26.1
+  beta on `https://maven.neoforged.net/releases/`); `allay_disabled=true`
+  removed and the `allay { configureForLibrary() }` block restored.
 
-**Removed (do not port, per SPEC §8):**
+**Removed (per SPEC §8):**
 
-- [ ] `BuiltinResourcePack` — uses Fabric's resource-pack registration API.
-  Removed entirely. Consumer mods register resource packs through their own
-  loader.
-- [ ] Any direct `net.fabricmc.api.ModInitializer` reference in
-  `me.roundaround.trove.*`. Loader-side only.
+- [x] `BuiltinResourcePack` and its companion `PackMixin` — both depended
+  on Fabric's resource-pack API; consumer mods now own their own
+  resource-pack registration.
+- [x] Public-API `net.fabricmc.api.ModInitializer` reference. The legacy
+  `RoundaLib implements ModInitializer` becomes a Fabric-side-only
+  `TroveFabricEntrypoint`.
 
 **Dependencies:** none on other Trove modules.
 

@@ -1,0 +1,16 @@
+{
+  "required": true,
+  "package": "me.roundaround.trove.fabric.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "ServerPacksSourceMixin"
+  ],
+  "client": [
+    "MinecraftMixin",
+    "ScreenMixin"
+  ],
+  "server": [],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

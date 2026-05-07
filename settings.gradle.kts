@@ -27,10 +27,18 @@ rootProject.name = "trove"
 val modules = listOf("observables", "core", "network", "gui", "config", "config-gui")
 val loaders = listOf("fabric", "neoforge")
 
+// Project paths match the published mod_id (= archivesName) per subproject
+// so Gradle's variant-aware module identifier (group:name:version) is
+// unique across the twelve sibling subprojects. A nested path like
+// `:modules:{module}:{loader}` would give every loader subproject the leaf
+// name "fabric" or "neoforge" — which collides as a module identifier and
+// makes `api(project(":..."))` resolve back to whichever sibling Gradle
+// registered first, surfacing as "circular dependency on compileJava".
+// Directory layout is unchanged (still `modules/{module}/{loader}/`).
 modules.forEach { module ->
     loaders.forEach { loader ->
-        val path = ":modules:$module:$loader"
-        include(path)
-        project(path).projectDir = file("modules/$module/$loader")
+        val name = "trove-$loader-$module"
+        include(":$name")
+        project(":$name").projectDir = file("modules/$module/$loader")
     }
 }

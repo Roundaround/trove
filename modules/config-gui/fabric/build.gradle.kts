@@ -13,7 +13,7 @@ sourceSets.main.get().java.srcDir(layout.projectDirectory.dir("../common/src/mai
 sourceSets.main.get().resources.srcDir(layout.projectDirectory.dir("../common/src/main/resources"))
 
 dependencies {
-    api(project(":modules:config:fabric"))
-    api(project(":modules:gui:fabric"))
-    api(project(":modules:observables:fabric"))
+    api(project(":trove-fabric-config"))
+    api(project(":trove-fabric-gui"))
+    api(project(":trove-fabric-observables"))
 }

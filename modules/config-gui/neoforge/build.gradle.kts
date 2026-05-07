@@ -13,7 +13,7 @@ sourceSets.main.get().java.srcDir(layout.projectDirectory.dir("../common/src/mai
 sourceSets.main.get().resources.srcDir(layout.projectDirectory.dir("../common/src/main/resources"))
 
 dependencies {
-    api(project(":modules:config:neoforge"))
-    api(project(":modules:gui:neoforge"))
-    api(project(":modules:observables:neoforge"))
+    api(project(":trove-neoforge-config"))
+    api(project(":trove-neoforge-gui"))
+    api(project(":trove-neoforge-observables"))
 }

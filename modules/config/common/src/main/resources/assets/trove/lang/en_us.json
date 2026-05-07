@@ -1,0 +1,14 @@
+{
+  "${modId}.trove.gui_theme.light": "Light",
+  "${modId}.trove.gui_theme.dark": "Dark",
+  "${modId}.trove.gui_theme.auto": "Auto",
+  "${modId}.trove.gui_alignment.top_left": "Top left",
+  "${modId}.trove.gui_alignment.top_center": "Top center",
+  "${modId}.trove.gui_alignment.top_right": "Top right",
+  "${modId}.trove.gui_alignment.middle_left": "Middle left",
+  "${modId}.trove.gui_alignment.middle_center": "Middle center",
+  "${modId}.trove.gui_alignment.middle_right": "Middle right",
+  "${modId}.trove.gui_alignment.bottom_left": "Bottom left",
+  "${modId}.trove.gui_alignment.bottom_center": "Bottom center",
+  "${modId}.trove.gui_alignment.bottom_right": "Bottom right"
+}

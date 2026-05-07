@@ -292,7 +292,7 @@ annotation on ~14 widget/layout files. Stripped.
 reports `0 entrypoints, 1 mixins, 0 injected interfaces` for both loaders
 (the one mixin is `GuiGraphicsExtractorAccessor`).
 
-### 2.5 `config` (port effort: medium — needs `core` neutral surface)
+### 2.5 `config` (port effort: medium — needs `core` neutral surface) — COMPLETE
 
 RoundaLib source: `../roundalib/modules/config/src/main/java/me/roundaround/roundalib/config/`
 (28 files across `option/`, `value/`, `manage/`, `manage/store/`, `io/`,
@@ -303,32 +303,68 @@ Four files in this module reference Fabric directly (`ModConfigImpl`,
 `WorldScopedFileStore`, `ConnectedWorldContext`, `Panic`). All four go
 through `core`'s neutral surface in Trove.
 
-- [ ] Port the 24 Fabric-clean files (`option/*`, `value/*`, `io/*`,
+- [x] Ported the 24 Fabric-clean files (`option/*`, `value/*`, `io/*`,
   `panic/IllegalStatePanic`, `panic/IllegalArgumentPanic`, `ConfigPath`,
   `PendingValueListener`, `SavedValueListener`, `manage/store/{ConfigStore,
   FileBackedConfigStore, ReadOnlyFileStore, GameScopedFileStore}`,
-  `manage/ModConfig`) with package rename only.
-- [ ] **Required edits — replace `EnvType` with `Env`:**
-  - `manage/ModConfigImpl.java` — replace
-    `protected EnvType envType` and the per-option `HashMap<ConfigPath, EnvType>`
-    with `Env`. Replace
-    `FabricLoader.getInstance().getEnvironmentType()` with `Env.current()`.
-    Replace `ModContainer` lookups (used for version metadata) with whatever
-    Trove's neutral identity surface ends up being — likely
-    `BundleInfo.MOD_ID` for Trove itself, or remove the lookup if it was
-    only ever consumer-mod-facing.
-  - `panic/Panic.java` — same `Env` swap.
-- [ ] **Required edits — push world-scope wiring into `core`:**
-  - `ConnectedWorldContext.java` and `manage/store/WorldScopedFileStore.java`
-    use Fabric's `ServerLifecycleEvents`. Move that wiring into `core`'s
-    Fabric and NeoForge subprojects (which call into a neutral
-    `WorldContextHost` that `config` exposes), or expose a neutral subscription
-    on `PathAccessor` that `WorldScopedFileStore` uses.
-- [ ] Both loader subprojects are otherwise pass-throughs — `core` already
+  `manage/ModConfig`) with package rename and lang-key namespace rename
+  (`${modId}.roundalib.*` → `${modId}.trove.*`). Verified clean.
+- [x] **`EnvType` → `Env` swap** in `manage/ModConfigImpl.java` and
+  `panic/Panic.java`. The `EnvType envType` field/map and the
+  `RegistrationBuilder.envType` field are now `Env`; the
+  `FabricLoader.getInstance().getEnvironmentType()` checks become
+  `Env.current()`. `Panic.java` dropped the `ModContainer` lookup entirely
+  rather than reaching for a neutral identity surface — the modName/issue-
+  tracker enrichment was loader-specific dressing on the error message and
+  the bare modId is sufficient. The grab-from-package regex was renamed
+  `\.roundalib\.config\.panic` → `\.trove\.config\.panic` so the relocated
+  package after Allay's Shadow rewrite still resolves the consumer's modId.
+- [x] **World-scope wiring pushed into `core`'s `PathAccessor`.** Added a
+  loader-neutral world-dir lifecycle event surface to `PathAccessor`:
+  `onWorldDirAttached(Runnable)` / `onWorldDirDetached(Runnable)` returning
+  `Subscription`, plus `dispatchWorldDirAttached()` /
+  `dispatchWorldDirDetached()` for loader-side glue. `FabricPathAccessor`
+  dispatches Attached from `onWorldSessionCreating` and Detached from its
+  existing `ServerLifecycleEvents.SERVER_STOPPED` handler.
+  `NeoForgePathAccessor` dispatches Attached from `onServerStarting` (fed
+  by the existing `ServerAboutToStartEvent` bridge) and Detached from
+  `onServerStopped`. `WorldScopedFileStore.initializeStore()` now
+  subscribes via `PathAccessor.onWorldDir*` instead of reaching into
+  Fabric's `ServerLifecycleEvents` and the legacy `ResourceManagerEvents`
+  surface. `ConnectedWorldContext.isSinglePlayer()` / `getCurrent()` use
+  `Env.current()` instead of `FabricLoader.getInstance().getEnvironmentType()`.
+- [x] Both loader subprojects are pass-throughs — `core` already
   bootstrapped the loader-side bits at this layer.
-- [ ] **Dependencies:** `core`, `observables`. Declare both as
-  `api(":modules:{module}:{loader}")` (SPEC §3.4) so the consumer sees them
-  on its compile classpath.
+- [x] **Dependencies:** `api(project(":trove-{loader}-core"))` and
+  `api(project(":trove-{loader}-observables"))` declared in both loader
+  subprojects (SPEC §3.4).
+- [x] **Config-side lang file** at
+  `modules/config/common/src/main/resources/assets/trove/lang/en_us.json`
+  carries `${modId}.trove.gui_alignment.*` and `${modId}.trove.gui_theme.*`
+  keys consumed by `value/GuiAlignment` / `GuiAlignmentWithCenter` /
+  `GuiTheme`. Allay's `LangFileMerger` (SPEC §5.5 step 1) unions these
+  into the consumer's lang file at bundle time.
+
+**Validation (2026-05-07):**
+`./gradlew :trove-fabric-config:build :trove-neoforge-config:build
+--no-configuration-cache --warning-mode=summary` → BUILD SUCCESSFUL on
+both loaders. ProcessAnnotations reports `0/0/0` on both — config has no
+entrypoints, mixins, or injected interfaces (it's pure Java + lang
+resources; the loader-side world-dir hooks live in `core`).
+
+**Note on project-path layout:** while implementing this phase the
+`api(project(":modules:core:fabric"))` declaration triggered a Gradle
+"circular dependency on `compileJava`" error caused by sibling
+subprojects sharing `Project.name = "fabric"` (= leaf directory name).
+Default capability uses `{group}:{project.name}:{version}`, so all twelve
+loader subprojects exposed the same module identifier and Gradle's
+variant-aware resolution merged any inter-module project dep into
+whichever sibling was registered first. Fixed in `settings.gradle.kts`
+by including each subproject under a unique flat path
+`:trove-{loader}-{module}` (matching its published `mod_id` /
+`archivesName`); directory layout is unchanged. Build script references
+in `modules/config*/{fabric,neoforge}/build.gradle.kts` use the new
+paths. CLI commands likewise: `./gradlew :trove-fabric-config:build`.
 
 ### 2.6 `config-gui` (port effort: trivial)
 

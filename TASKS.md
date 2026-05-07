@@ -237,36 +237,60 @@ ProcessAnnotations reports `0/0/0` for both loaders (no entrypoints,
 no mixins, no injected interfaces — as expected for a pure-Java
 pass-through module).
 
-### 2.4 `gui` (port effort: medium — Mojang-heavy, light Fabric-coupling)
+### 2.4 `gui` (port effort: medium — Mojang-heavy, light Fabric-coupling) — COMPLETE
 
 RoundaLib source: `../roundalib/modules/gui/src/main/java/me/roundaround/roundalib/client/gui/`
-(36 files across `layout/`, `widget/`, `screen/`, `icon/`, `util/`,
-`render/state/`, plus the `mixin/GuiGraphicsExtractorAccessor` and
-`roundalib-gui.classtweaker`.)
+(38 .java files across `layout/`, `widget/`, `screen/`, `icon/`, `util/`,
+`render/state/`, plus the `mixin/GuiGraphicsExtractorAccessor` sibling under
+`me.roundaround.roundalib.mixin.*` and the `roundalib-gui.classtweaker` resource.)
 
 The only Fabric coupling in `gui` is the `@Environment(EnvType.CLIENT)`
-annotation on roughly 18 widget/layout files. Strip it.
+annotation on ~14 widget/layout files. Stripped.
 
-- [ ] Port all 36 widget/layout/screen/icon/util/render-state files with
-  package rename (`me.roundaround.trove.client.gui.*`). For each one, **drop**
-  the `@Environment(EnvType.CLIENT)` annotation and the
+- [x] Ported all 38 widget/layout/screen/icon/util/render-state files with
+  package rename (`me.roundaround.trove.client.gui.*`). Dropped every
+  `@Environment(EnvType.CLIENT)` annotation and the
   `import net.fabricmc.api.{EnvType,Environment}` lines. Client-only loading
   is enforced by the *consumer's* mixin / dist-marker discipline at consume
   time, not by an annotation in Trove's public API (SPEC §2.1).
-- [ ] Port the bundled icon assets from
-  `../roundalib/assets/` → `modules/gui/common/src/main/resources/assets/trove/textures/gui/sprites/icon/trove/*.png`
-  (renamed namespace per SPEC §1.3).
-- [ ] **Fabric:** port `GuiGraphicsExtractorAccessor` to
-  `me.roundaround.trove.fabric.mixin.GuiGraphicsExtractorAccessor`. Port the
-  `roundalib-gui.classtweaker` to `trove-fabric-gui.classtweaker` (or replace
-  with the Fabric-26.1 access-widener equivalent if classtweaker isn't in use
-  there). Author `trove-fabric-gui.mixins.json`.
-- [ ] **NeoForge:** check whether NeoForge 26.1+ exposes
-  `GuiGraphicsExtractor$ScissorStack` natively. If yes, the NeoForge subproject
-  has no mixin/accessor at all. If no, author the equivalent NeoForge accessor
-  declaration. (SPEC §9 question 1 explicitly defers this.)
-- [ ] No inter-module deps (SPEC §5.4 — `gui` does *not* depend on `core` or
+- [x] Ported all 53 bundled icon/hud PNGs from
+  `../roundalib/modules/gui/.../assets/roundalib/textures/gui/sprites/icon/roundalib/`
+  to `modules/gui/common/.../assets/trove/textures/gui/sprites/icon/trove/`
+  (and the `crosshair-9.png` HUD sprite under `hud/trove/`) — renamed
+  namespace per SPEC §1.3.
+- [x] Ported gui-related lang entries from
+  `../roundalib/modules/core/.../assets/roundalib/lang/en_us.json` to
+  `modules/gui/common/.../assets/trove/lang/en_us.json`, with the
+  `${modId}.roundalib.*` → `${modId}.trove.*` key rename. (Source file lived
+  in RoundaLib's core module but the keys are referenced by gui-module
+  classes; Trove relocates them to where their consumers live.)
+- [x] **Loader-neutral mixin** rather than per-loader: the
+  `GuiGraphicsExtractorAccessor` interface is universal SpongePowered Mixin
+  bytecode targeting a Mojang class with no Fabric/NeoForge-specific imports.
+  Lives at `me.roundaround.trove.client.gui.mixin.GuiGraphicsExtractorAccessor`
+  in `gui/common/`; both `trove-fabric-gui.mixins.json` and
+  `trove-neoforge-gui.mixins.json` register it under the same package. SPEC
+  §5.4's "lives in `me.roundaround.trove.{loader}.mixin.*`" was written for
+  loader-coupled glue — this mixin doesn't qualify.
+- [x] **`getScissorStack()` accessor dropped.** `GuiGraphicsExtractor.ScissorStack`
+  is package-private in MC 26.1, so a Mixin `@Accessor` returning that type
+  fails to compile against the deobfuscated game JAR. Replaced with
+  `GuiUtil.peekScissor(GuiGraphicsExtractor)` which uses cached reflection
+  (Field + Method, both `setAccessible(true)`). The legacy approach used a
+  Loom classtweaker to make `ScissorStack` public; Allay forbids access
+  wideners (allay/TASKS.md "Out-of-scope") so reflection is the correct
+  Allay-compatible path.
+- [x] **NeoForge subproject** registers the same mixin. NeoForge 26.1+ does
+  not expose `ScissorStack` natively, so the loader-neutral mixin is the
+  uniform answer — resolves SPEC §9 question 1 in the negative (no
+  NeoForge-only fast path).
+- [x] No inter-module deps (SPEC §5.4 — `gui` does *not* depend on `core` or
   `observables`).
+
+**Validation (2026-05-07):** `./gradlew :modules:gui:fabric:build` and
+`:modules:gui:neoforge:build` both BUILD SUCCESSFUL. ProcessAnnotations
+reports `0 entrypoints, 1 mixins, 0 injected interfaces` for both loaders
+(the one mixin is `GuiGraphicsExtractorAccessor`).
 
 ### 2.5 `config` (port effort: medium — needs `core` neutral surface)
 

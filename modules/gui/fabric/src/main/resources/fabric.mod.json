@@ -6,6 +6,12 @@
   "description": "GUI primitives for Trove (layouts, widgets, icons, screen scaffolding). Stripped at consumer bundle time per Allay SPEC §5.4 step 5.",
   "license": "MIT",
   "environment": "client",
+  "mixins": [
+    {
+      "config": "trove-fabric-gui.mixins.json",
+      "environment": "client"
+    }
+  ],
   "depends": {
     "minecraft": "26.1.*",
     "fabricloader": ">=0.16.0"

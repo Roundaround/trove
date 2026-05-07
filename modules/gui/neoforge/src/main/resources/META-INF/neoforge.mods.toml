@@ -2,6 +2,9 @@ modLoader = "javafml"
 loaderVersion = "[26,)"
 license = "MIT"
 
+[[mixins]]
+config = "trove-neoforge-gui.mixins.json"
+
 [[mods]]
 modId = "trove-neoforge-gui"
 version = "5.0.0+26.1"

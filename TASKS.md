@@ -219,16 +219,23 @@ NeoForge-side mixins on `core`.
 
 **Dependencies:** none on other Trove modules.
 
-### 2.3 `network` (port effort: trivial)
+### 2.3 `network` (port effort: trivial) — COMPLETE
 
 RoundaLib source: `../roundalib/modules/network/src/main/java/me/roundaround/roundalib/network/`
 (3 files: `RoundaLibPacketCodecs`, `request/RequestTracker`, `request/ServerRequest`.)
 
-- [ ] Port all 3 with package rename. Rename `RoundaLibPacketCodecs` →
-  `TrovePacketCodecs`. **No Fabric imports exist** — verify with grep.
-- [ ] Both loader subprojects are bytecode-identical pass-throughs (same as
+- [x] Ported all 3 with package rename. `RoundaLibPacketCodecs` →
+  `TrovePacketCodecs`. Verified clean: no `fabricmc` / `neoforged` imports.
+  Only `net.minecraft.*`, `io.netty.*`, `java.*`, `org.jetbrains.annotations.*`.
+- [x] Both loader subprojects are bytecode-identical pass-throughs (same as
   `observables`). No mixins, no glue.
-- [ ] No inter-module deps.
+- [x] No inter-module deps.
+
+**Validation (2026-05-07):** `./gradlew :modules:network:fabric:build` and
+`:modules:network:neoforge:build` both BUILD SUCCESSFUL.
+ProcessAnnotations reports `0/0/0` for both loaders (no entrypoints,
+no mixins, no injected interfaces — as expected for a pure-Java
+pass-through module).
 
 ### 2.4 `gui` (port effort: medium — Mojang-heavy, light Fabric-coupling)
 

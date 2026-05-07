@@ -124,7 +124,7 @@ RoundaLib source: `../roundalib/modules/observables/src/main/java/me/roundaround
   interfaces`, populateModResources is SKIPPED (library mode), and the
   jar/variantJars chain completes cleanly.
 
-### 2.2 `core` (port effort: largest rewrite) — SOURCE COMPLETE
+### 2.2 `core` (port effort: largest rewrite) — COMPLETE
 
 RoundaLib source: `../roundalib/modules/core/src/main/java/me/roundaround/roundalib/`
 (11 files across `event/`, `mixin/`, `util/`, plus `RoundaLib.java`.)
@@ -134,13 +134,27 @@ The legacy `core` is fully entangled with Fabric — `ModInitializer`,
 must expose only the loader-neutral surface from SPEC §5.1; everything
 loader-specific gets pushed down into the per-loader subproject.
 
-**Validation status (2026-05-04):** all source authored and structurally
-correct, but `./gradlew :modules:core:fabric:build` and
-`:modules:core:neoforge:build` both fail at `compileJava` due to an
-Allay-side classpath gap (loader-bundled libraries — log4j, sponge-mixin
-on Fabric; FML, bus on NeoForge — are not wired to compile classpath).
-Filed at `../allay/LOADER_LIBRARIES_ON_CLASSPATH.md`. Trove's source needs
-no further change.
+**Validation (re-run 2026-05-07):** both
+`./gradlew :modules:core:fabric:build` and
+`:modules:core:neoforge:build` are GREEN end-to-end. The earlier
+2026-05-04 blocker turned out to be already-fixed in Allay's
+`CompilationConfigurator`: `addFabricInstallerLibraries` reads
+`fabric-installer.json` from the loader JAR and declares each
+library (sponge-mixin, ASM, mixinextras, …) as `implementation`,
+and `addNeoForgeForgeUserdevLibraries` reads `config.json` from
+`-userdev.jar` and declares NeoForge/Forge's library list. The
+remaining NeoForge compile error (`FMLEnvironment.dist` missing) was
+local: NeoForge 26.1+ replaced the static field with a static
+method `getDist()`. Fixed in `TroveNeoForgeMod`.
+
+ProcessAnnotations on `:modules:core:fabric:build` reports
+`1 entrypoints, 3 mixins, 0 injected interfaces` (the entrypoint is
+`TroveFabricEntrypoint`; the three mixins are
+`MinecraftMixin`/`ScreenMixin`/`ServerPacksSourceMixin`).
+ProcessAnnotations on `:modules:core:neoforge:build` reports
+`0 entrypoints, 0 mixins, 0 injected interfaces` — correct, because
+NeoForge mod discovery is `@Mod`-driven and Trove ships no
+NeoForge-side mixins on `core`.
 
 **Common (loader-neutral) surface authored (SPEC §5.1):**
 
@@ -180,7 +194,7 @@ no further change.
 **NeoForge-side glue (`modules/core/neoforge/src/main/java/me/roundaround/trove/neoforge/`):**
 
 - [x] `TroveNeoForgeMod` annotated `@Mod("trove-neoforge-core")` —
-  bootstraps `Env` from `FMLEnvironment.dist`, `PathAccessor` from a new
+  bootstraps `Env` from `FMLEnvironment.getDist()`, `PathAccessor` from a new
   `NeoForgePathAccessor`. Wires `FMLClientSetupEvent` →
   `ClientLifecycle.dispatchStart()` on the mod bus.
 - [x] `NeoForgePathAccessor` — game/config dirs via `FMLPaths`; worldDir

@@ -20,7 +20,7 @@ import net.neoforged.neoforge.common.NeoForge;
 @Mod("trove-neoforge-core")
 public final class TroveNeoForgeMod {
     public TroveNeoForgeMod(IEventBus modBus, ModContainer container) {
-        Env.bootstrap(FMLEnvironment.dist == Dist.CLIENT ? Env.CLIENT : Env.SERVER);
+        Env.bootstrap(FMLEnvironment.getDist() == Dist.CLIENT ? Env.CLIENT : Env.SERVER);
 
         NeoForgePathAccessor pathAccessor = new NeoForgePathAccessor();
         PathAccessor.bootstrap(pathAccessor);

@@ -366,18 +366,37 @@ by including each subproject under a unique flat path
 in `modules/config*/{fabric,neoforge}/build.gradle.kts` use the new
 paths. CLI commands likewise: `./gradlew :trove-fabric-config:build`.
 
-### 2.6 `config-gui` (port effort: trivial)
+### 2.6 `config-gui` (port effort: trivial) — COMPLETE
 
 RoundaLib source: `../roundalib/modules/config-gui/src/main/java/me/roundaround/roundalib/client/gui/`
 (13 files across `screen/` and `widget/config/`.)
 
-- [ ] Port all 13 with package rename. Strip the one Fabric reference in
-  `Control.java` (likely an `@Environment(EnvType.CLIENT)` annotation —
-  same treatment as `gui`).
-- [ ] Both loader subprojects are pass-throughs (SPEC §5.5 — no
+- [x] Ported all 13 files with package rename
+  (`me.roundaround.trove.client.gui.{screen,widget.config}.*`) and
+  lang-key namespace rename (`${modId}.roundalib.*` → `${modId}.trove.*`).
+  All keys land in the gui or config module's lang file (no new lang
+  resources needed for config-gui itself — the screens consume keys
+  authored upstream).
+- [x] Stripped the one `@Environment(EnvType.CLIENT)` annotation from
+  `widget/config/Control.java`'s nested `ControlFactory` interface, plus
+  the two corresponding `net.fabricmc.api.{EnvType,Environment}` imports
+  (same treatment as Phase 2.4 gui module — client-only loading is the
+  consumer's mixin / dist-marker concern, not a Trove public-API
+  annotation).
+- [x] Both loader subprojects are pass-throughs (SPEC §5.5 — no
   loader-specific glue).
-- [ ] **Dependencies:** `config`, `gui`, `observables`. Transitively pulls
-  `core`.
+- [x] **Dependencies:** `api(project(":trove-{loader}-config"))`,
+  `api(project(":trove-{loader}-gui"))`,
+  `api(project(":trove-{loader}-observables"))` declared in both loader
+  subprojects (the `core` dep is transitively pulled via `config`).
+  Build script wiring landed in the path-rename commit during Phase 2.5.
+
+**Validation (2026-05-07):**
+`./gradlew :trove-fabric-config-gui:build :trove-neoforge-config-gui:build
+--no-configuration-cache --warning-mode=summary` → BUILD SUCCESSFUL on
+both loaders. ProcessAnnotations reports `0/0/0` on both — config-gui
+ships no entrypoints, mixins, or injected interfaces, and its classes
+load only when the consumer explicitly opens a `ConfigScreen`.
 
 ---
 

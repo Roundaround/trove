@@ -17,11 +17,15 @@ public final class FabricPathAccessor implements PathAccessor {
     private volatile Path worldDirectory;
 
     public FabricPathAccessor() {
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> this.worldDirectory = null);
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            this.worldDirectory = null;
+            PathAccessor.dispatchWorldDirDetached();
+        });
     }
 
     public void onWorldSessionCreating(LevelStorageSource.LevelStorageAccess session) {
         this.worldDirectory = session.getLevelDirectory().path();
+        PathAccessor.dispatchWorldDirAttached();
     }
 
     @Override

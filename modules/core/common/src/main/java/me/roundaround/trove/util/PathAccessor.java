@@ -1,8 +1,11 @@
 package me.roundaround.trove.util;
 
+import me.roundaround.trove.event.Subscription;
 import org.jetbrains.annotations.Nullable;
 
 import java.nio.file.Path;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 // Trove SPEC §5.1: loader-neutral abstraction over the runtime's game-dir /
 // config-dir resolution. Implementation provided per loader and registered
@@ -94,9 +97,40 @@ public interface PathAccessor {
         Holder.INSTANCE = impl;
     }
 
+    // Loader-neutral world-dir lifecycle event surface. Per-loader bootstrap
+    // calls dispatchWorldDirAttached() once worldDirectory is populated and
+    // dispatchWorldDirDetached() when it's cleared. Config-side stores
+    // (e.g. WorldScopedFileStore) subscribe via onWorldDir* and never need
+    // to reach into Fabric's ServerLifecycleEvents or NeoForge's
+    // ServerAboutToStartEvent / ServerStoppedEvent directly.
+    static Subscription onWorldDirAttached(Runnable callback) {
+        Holder.WORLD_DIR_ATTACHED_LISTENERS.add(callback);
+        return () -> Holder.WORLD_DIR_ATTACHED_LISTENERS.remove(callback);
+    }
+
+    static Subscription onWorldDirDetached(Runnable callback) {
+        Holder.WORLD_DIR_DETACHED_LISTENERS.add(callback);
+        return () -> Holder.WORLD_DIR_DETACHED_LISTENERS.remove(callback);
+    }
+
+    static void dispatchWorldDirAttached() {
+        for (Runnable r : Holder.WORLD_DIR_ATTACHED_LISTENERS) {
+            r.run();
+        }
+    }
+
+    static void dispatchWorldDirDetached() {
+        for (Runnable r : Holder.WORLD_DIR_DETACHED_LISTENERS) {
+            r.run();
+        }
+    }
+
     final class Holder {
         @Nullable
         static volatile PathAccessor INSTANCE;
+
+        static final List<Runnable> WORLD_DIR_ATTACHED_LISTENERS = new CopyOnWriteArrayList<>();
+        static final List<Runnable> WORLD_DIR_DETACHED_LISTENERS = new CopyOnWriteArrayList<>();
 
         private Holder() {
         }

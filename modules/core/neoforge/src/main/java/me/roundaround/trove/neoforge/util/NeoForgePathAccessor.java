@@ -16,10 +16,12 @@ public final class NeoForgePathAccessor implements PathAccessor {
 
     public void onServerStarting(MinecraftServer server) {
         this.worldDirectory = server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).toAbsolutePath();
+        PathAccessor.dispatchWorldDirAttached();
     }
 
     public void onServerStopped() {
         this.worldDirectory = null;
+        PathAccessor.dispatchWorldDirDetached();
     }
 
     @Override

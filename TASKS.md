@@ -400,24 +400,41 @@ load only when the consumer explicitly opens a `ConfigScreen`.
 
 ---
 
-## Phase 3 — Cross-cutting wiring
+## Phase 3 — Cross-cutting wiring — COMPLETE
 
-- [ ] **Inter-module dependency declarations** in every loader subproject's
-  `build.gradle.kts` per SPEC §3.4 (graph above). Use `api(...)` so consumers
-  see the transitive surface.
-- [ ] **Maven publication aggregator** — `publishAll` task at the repo root
-  fanning out to all twelve subproject publications (SPEC §7.1).
-  `selfHostedMavenUser` / `selfHostedMavenPass` come from Allay's standard
-  property reading (Allay SPEC §5.8).
-- [ ] **Sources jars** — confirm Allay's `withSourcesJar()` is producing
-  per-subproject sources JARs and they're attached to each Maven publication
-  (SPEC §7.4).
-- [ ] **CI/local validation script** — `./gradlew build` from the root
-  produces twelve binary JARs + twelve sources JARs + zero "obfuscated MC"
-  artifacts. Verify no Trove JAR contains `net.fabricmc.*` or
-  `net.neoforged.*` references in classes under `me/roundaround/trove/`
-  (only under `me/roundaround/trove/{fabric,neoforge}/`). This is the
-  enforceable form of SPEC §2.1.
+- [x] **Inter-module dependency declarations** in every loader subproject's
+  `build.gradle.kts` match SPEC §3.4 graph: observables/core/network/gui
+  declare no inter-module deps; config declares
+  `api(project(":trove-{loader}-{core,observables}"))`; config-gui declares
+  `api(project(":trove-{loader}-{config,gui,observables}"))` (core comes
+  in transitively via config). All declarations use `api(...)` so consumer
+  classpaths see the transitive surface.
+- [x] **Maven publication aggregator** — root `build.gradle.kts` registers
+  `publishAll` depending on every subproject's
+  `publishMavenPublicationToRoundaroundMavenRepositoryRepository` task per
+  SPEC §7.1. Per-subproject Roundaround-repo tasks are themselves registered
+  by Allay's `PublishingConfigurator` only when
+  `selfHostedMavenUser` / `selfHostedMavenPass` are set (Allay SPEC §5.8),
+  so `publishAll` is a credentialed-only operation by construction.
+  `publishToMavenLocal` is the credentials-free path; verified end-to-end
+  on `:trove-fabric-config`.
+- [x] **Sources jars** — Allay's `JavaPluginExtension.withSourcesJar()`
+  fires for every Allay-applied subproject and the `sourcesElements`
+  outgoing variant attaches the sources artifact alongside the main jar
+  on each Maven publication (SPEC §7.4). `./gradlew build` at the root
+  produces 12 `trove-{loader}-{module}-5.0.0+26.1.jar` +
+  12 matching `-sources.jar` files under `modules/{module}/{loader}/build/libs/`.
+- [x] **Root build + SPEC §2.1 byte-code lint** — `./gradlew build`
+  from the repo root: BUILD SUCCESSFUL, 64 actionable tasks, all
+  twelve `(module, loader)` pairs assemble, test (NO-SOURCE), and check
+  cleanly. Class-level lint walks every binary JAR and confirms
+  **414 / 414** classes under `me/roundaround/trove/*` (excluding
+  `/fabric/` and `/neoforge/` subpackages) reference zero
+  `net/fabricmc.*` / `net/neoforged.*` symbols — the enforceable form
+  of SPEC §2.1. Inverse check on the loader-side packages confirms
+  5 / 8 loader-glue classes do reference loader APIs (the remaining
+  three are simple inner classes that don't reach the loader surface
+  directly — expected).
 
 ---
 

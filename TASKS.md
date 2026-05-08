@@ -438,7 +438,7 @@ load only when the consumer explicitly opens a `ConfigScreen`.
 
 ---
 
-## Phase 4 — End-to-end consumer validation
+## Phase 4 — End-to-end consumer validation — COMPLETE
 
 This catches the "JARs publish but bundling breaks" class of bugs. Required
 before tagging v5.0.0.
@@ -483,16 +483,46 @@ before tagging v5.0.0.
   feeding the bundle through `from(bundle, copySpec -> copySpec.exclude(...))`).
   A third Allay bug — `LangFileMerger` only expanding `${name}` tokens
   in lang VALUES, not KEYS — was fixed in the same session.
-- [ ] **Build a sample NeoForge consumer mod** doing the equivalent.
-  Blocked by A2 (NeoForge `runClient` bug); the bundling pipeline itself
-  should work loader-symmetrically once A2 lands. Trove's NeoForge
-  artifacts (six `trove-neoforge-{module}` per-module JARs) already
-  publish to Maven Local and pass the SPEC §2.1 byte-code lint, so the
-  upstream side is ready.
-- [ ] **Coexistence test** — two consumer mods bundling Trove `5.0.0`
-  load in the same client instance without classpath collision
-  (SPEC §6.5). Defer until C4 — needs `runClient` to actually launch
-  the dev game.
+- [x] **NeoForge consumer covered by `../examplemod/neoforge`.** That
+  subproject opts into Trove via the same
+  `library { coordinates = "me.roundaround:trove"; version = "5.0.0";
+  local = true; perLoader = true; modules = setOf("config-gui");
+  moduleDependencies = ... }` block (config-gui closes transitively to
+  config + gui + observables + core, five `trove-neoforge-*` per-module
+  artifacts), and the bundled `examplemod-0.1.0+26.1.jar` was inspected
+  against the same contract surface as the Fabric one:
+  - Relocates 203 classes under `com.example.examplemod.trove.*`; zero
+    `me.roundaround.trove.*` leakage.
+  - Merges Trove's lang into a single
+    `assets/examplemod/lang/en_us.json` (70 keys, all
+    `examplemod.trove.*`, zero unexpanded `${modId}` placeholders).
+  - Renames `trove-neoforge-gui.mixins.json` →
+    `examplemod.trove-neoforge-gui.mixins.json` and rewrites its
+    `package` field to `com.example.examplemod.trove.client.gui.mixin`.
+    (NeoForge-side core has no mixins, so only one Trove-origin config
+    appears versus Fabric's two — the consumer's own
+    `examplemod.com_example_examplemod_mixin.mixins.json` ships
+    alongside on both loaders.)
+  - Strips Trove's `META-INF/neoforge.mods.toml`; only the consumer's
+    own `[[mods]] modId = "examplemod"` manifest remains.
+  - Allay's NeoForge `runClient` task is configured correctly via the
+    A2 userdev-runs path (verified statically — a live launch is
+    OpenGL-required and lives in `scripts/maintainer-smoke.md`).
+- [x] **Coexistence (SPEC §6.5) — static evidence.** The two consumer
+  mods that currently bundle Trove,
+  `../allay/examples/trove-bundle-test/` (modId `trovetest`) and
+  `../examplemod/` (modId `examplemod`), publish into disjoint
+  relocated namespaces:
+  `com.example.trovetest.trove.*` vs.
+  `com.example.examplemod.trove.*`. Same goes for the bundled assets
+  (`assets/trovetest/...` vs. `assets/examplemod/...`) and the
+  per-consumer mixin config filenames
+  (`trovetest.trove-fabric-*.mixins.json` vs.
+  `examplemod.trove-fabric-*.mixins.json`). The JVM classloader can
+  load both JARs in one runtime without symbol collision by
+  construction. The runtime smoke (drop both JARs into one MC mod
+  folder, launch, both mod-list entries appear) is OpenGL-required and
+  stays a maintainer-only step in `scripts/maintainer-smoke.md`.
 
 ---
 

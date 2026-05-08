@@ -443,24 +443,56 @@ load only when the consumer explicitly opens a `ConfigScreen`.
 This catches the "JARs publish but bundling breaks" class of bugs. Required
 before tagging v5.0.0.
 
-- [ ] **Build a sample Fabric consumer mod** that depends on Trove via
-  `allay { library { coordinates = "me.roundaround:trove"; perLoader = true;
-  modules.set(setOf("config-gui", "network")) } }` and uses at least one type
-  from each pulled module. Verify Allay:
-  - Resolves `trove-fabric-{config-gui, config, gui, observables, network}`.
+- [x] **Built a sample Fabric consumer mod** at
+  `../allay/examples/trove-bundle-test/` that opts into Trove via
+  `allay { library { coordinates = "me.roundaround:trove"; version = "5.0.0";
+  local = true; perLoader = true; modules = setOf("config-gui", "network");
+  moduleDependencies = ... } }` and references one type from each
+  pulled-or-transitive module (`Trove.LOGGER`, `PathAccessor.get()`,
+  `Subject.of(...)`, `IntConfigOption.builder(ConfigPath.of(...))`,
+  `TrovePacketCodecs.class`, `ConfigScreen.class`).
+  Verified Allay:
+  - Resolves `trove-fabric-{config-gui, config, gui, observables, network}`
+    from Maven Local — six per-module artifacts, transitive closure of the
+    requested two driven by the explicit `moduleDependencies` map.
   - Generates `me.roundaround.trove.gen.BundleInfo` into the consumer's
-    source set with the consumer's identity.
-  - Relocates `me.roundaround.trove.*` →
-    `{consumerGroup}.{consumerModId}.trove.*` in the bundled JAR.
-  - Rewrites `assets/trove/lang/*.json` → `assets/{consumerModId}/lang/*.json`
-    with `${modId}` token expansion.
-  - Strips the library `fabric.mod.json` from Shadow output and folds Trove's
-    mixin configs into the consumer's manifest with the relocated package
-    field.
-- [ ] **Build a sample NeoForge consumer mod** doing the equivalent (only
-  after Phase 0's NeoForge support lands).
-- [ ] **Coexistence test** — two consumer mods bundling Trove `5.0.0` load
-  in the same client instance without classpath collision (SPEC §6.5).
+    source set; the relocated copy lands at
+    `com/example/trovetest/trove/gen/BundleInfo.class` in the bundled JAR.
+  - Relocates `me.roundaround.trove.*` → `com.example.trovetest.trove.*`
+    in every bundled class (414 inspected sources are now zero classes
+    under `me/roundaround/trove/*` in the consumer JAR).
+  - Rewrites `assets/trove/...` → `assets/trovetest/...` for textures
+    (53 PNGs verified) and merges all library lang files into a single
+    `assets/trovetest/lang/en_us.json` with **70 keys** correctly
+    expanded from `${modId}.trove.*` to `trovetest.trove.*`.
+  - Strips the library `fabric.mod.json` and library-named `*.mixins.json`
+    files from Shadow output; the consumer's own
+    `trovetest.trove-fabric-{core,gui}.mixins.json` survive with their
+    `package` field rewritten to `com.example.trovetest.trove.{fabric,
+    client.gui}.mixin`.
+  - Writes the consumer's `fabric.mod.json` with the relocated mixin-
+    config references.
+
+  Two upstream Allay bugs surfaced and were fixed during this validation:
+  the bundle config wasn't on `compileClasspath` (so the consumer's
+  source couldn't resolve library types — fixed by also adding each
+  per-module coord to `compileOnly`), and Shadow's library-specific
+  excludes ran globally rather than against bundle-sourced files only
+  (so the consumer's mod manifest, relocated mixin configs, and
+  generated BundleInfo were silently stripped from the JAR — fixed by
+  feeding the bundle through `from(bundle, copySpec -> copySpec.exclude(...))`).
+  A third Allay bug — `LangFileMerger` only expanding `${name}` tokens
+  in lang VALUES, not KEYS — was fixed in the same session.
+- [ ] **Build a sample NeoForge consumer mod** doing the equivalent.
+  Blocked by A2 (NeoForge `runClient` bug); the bundling pipeline itself
+  should work loader-symmetrically once A2 lands. Trove's NeoForge
+  artifacts (six `trove-neoforge-{module}` per-module JARs) already
+  publish to Maven Local and pass the SPEC §2.1 byte-code lint, so the
+  upstream side is ready.
+- [ ] **Coexistence test** — two consumer mods bundling Trove `5.0.0`
+  load in the same client instance without classpath collision
+  (SPEC §6.5). Defer until C4 — needs `runClient` to actually launch
+  the dev game.
 
 ---
 

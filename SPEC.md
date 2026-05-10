@@ -668,12 +668,13 @@ Verbatim from Allay SPEC §5.4 and §5.9, applied to Trove:
 
 1. Creates the `troveBundle` configuration eagerly at plugin-apply
    (`transitive = true`), adds `me.roundaround:trove-bom:{V}+{MC}` as a
-   `platform(...)` dependency, registers the per-loader dependency-substitution
-   rule when `library.perLoader = true`, and (when `library.local = true`)
-   pins resolution of `me.roundaround:trove-*` to `mavenLocal()` via an
-   exclusive content filter. The consumer's `dependencies { troveBundle(...) }`
-   declarations resolve against this configuration; transitive closure flows
-   from each module's published POM per §3.4.
+   `platform(...)` dependency, and registers the per-loader dependency-
+   substitution rule when `library.perLoader = true`. The consumer's
+   `dependencies { troveBundle(...) }` declarations resolve against this
+   configuration through whatever `repositories { … }` the build script
+   declares (Maven Central, the Roundaround Maven, `mavenLocal()`, an
+   internal mirror — Allay doesn't pin a repository for the library);
+   transitive closure flows from each module's published POM per §3.4.
 2. Generates `me.roundaround.trove.gen.BundleInfo` into the consumer's main
    source set, with `MOD_ID`, `GROUP_ID`, `VERSION`, `MINECRAFT_VERSION`,
    `FULL_VERSION` fields. Trove ships its own stub of this class so the modules

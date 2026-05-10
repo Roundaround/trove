@@ -194,11 +194,24 @@ For example:
 The `mod_version` and `minecraft_version` segments come from
 `gradle.properties` per Allay's full-version composition rule (Allay SPEC §5.1).
 
+In addition to the twelve `(module, loader)` JARs, each release publishes a
+**Bill of Materials** artifact:
+
+```
+me.roundaround:trove-bom:{mod_version}+{minecraft_version}
+```
+
+The BOM's `<dependencyManagement>` block pins every `(loader, module)` pair at
+the same release version. Allay's library DSL turns the consumer's
+`library.version` into a `platform(...)` dependency on this BOM (Allay SPEC
+§4.1 / §5.4), so consumers writing `troveBundle("me.roundaround:trove-config-gui")`
+in their `dependencies { … }` block don't need to repeat the version per
+module dep. The BOM is a generated POM-only artifact — no JAR — produced by
+the Trove root build and published alongside the module artifacts.
+
 ### 3.4. Inter-module dependencies
 
-Module dependencies declared at the common-source layer are mirrored at
-publication time as ordinary Gradle dependencies between the loader-axis
-artifacts, scoped to the same loader. The graph (carried over from RoundaLib):
+The dependency graph (carried over from RoundaLib):
 
 ```
 observables  → (no Trove deps)
@@ -209,11 +222,46 @@ config       → core, observables
 config-gui   → config, gui, observables
 ```
 
-In each loader's subproject, the upstream module is declared as
-`api(":${loader}:${module}")` so the dependency is visible to consumer-mod
-compilation. A consumer that opts in to `config-gui` via Allay's `library.modules`
-DSL transitively pulls `config`, `gui`, and `observables` for the same loader.
-Allay's `LibModule.expandIds` must encode this graph (see §6.2).
+This graph lives in **the published POMs**, not in any consumer-side data
+structure. Two scope rules are load-bearing for the binary-bundling contract
+to work:
+
+1. **Inter-module deps via `api(...)`.** In each loader's subproject, an
+   upstream Trove module is declared as `api(project(":${loader}:${module}"))`
+   so the dependency lands in the published POM as compile-scope. Gradle then
+   resolves the closure transitively for any consumer who depends on a single
+   downstream module — a consumer that puts
+   `troveBundle("me.roundaround:trove-config-gui")` on its `troveBundle`
+   configuration (Allay SPEC §5.4) automatically pulls
+   `trove-config`, `trove-gui`, and `trove-observables` (and via `trove-config`,
+   `trove-core`) from their POMs. Allay does **not** mirror this graph; the
+   consumer's `troveBundle` configuration is `transitive = true` and Gradle
+   walks the POMs.
+2. **Loader / game / shared-mixin deps via `compileOnly(...)`.** Trove modules
+   compile against the active loader (Fabric Loader, NeoForge), the Mojang
+   game JARs, Sponge-mixin, ASM, and the rest of Allay's compile-classpath
+   ammunition. None of those belong in Trove's published POMs — the consumer
+   mod brings its own copy of each via Allay's standard configurators
+   (CompilationConfigurator). Declaring them as `compileOnly` keeps them off
+   the POM and out of the consumer's `troveBundle` resolution closure. With
+   `java-library` / `maven-publish` defaults, `compileOnly` is the right
+   scope for "compile against this but don't ship a transitive dep on it";
+   Trove SHOULD NOT use `implementation` for these, since Gradle's default
+   `runtime`-scope mapping would still leak them into the POM.
+
+If either rule is violated, the consumer's `troveBundle` resolution either
+under-resolves (missing inter-module deps if `implementation` is used in
+place of `api`) or over-resolves (loader / game JARs flowing onto `troveBundle`
+if `implementation`/`api` is used in place of `compileOnly`). Both are
+architecturally observable in the published POMs and the SPEC §10 contract
+includes a check that reads the POMs back out and validates the scope split.
+
+Single-loader artifact selection is automated in Allay: a consumer in a
+fabric-loader Gradle build writes `troveBundle("me.roundaround:trove-config-gui")`
+without thinking about the loader axis, and Allay's `library.perLoader = true`
+flag turns on the dependency-substitution rule (Allay SPEC §4.1) that
+rewrites the resolution to `trove-fabric-config-gui` at the consumer's build
+time.
 
 ### 3.5. Single-loader-per-build invariant
 
@@ -526,42 +574,56 @@ identical bytecode and exist only for axis-coordinate purposes per §3.5.)
 A downstream mod that wants to use Trove writes:
 
 ```kotlin
+// gradle.properties (consumer)
+//   library_id=me.roundaround:trove
+
 plugins {
   id("me.roundaround.allay") version "x.y.z"
 }
 
 allay {
   library {
-    coordinates = "me.roundaround:trove"
-    version = "5.0.0"
-    modules.set(setOf(TroveModule.CONFIG_GUI, TroveModule.NETWORK))
+    version.set("5.0.0")    // pins me.roundaround:trove-bom:5.0.0+26.1 as a
+                            //   platform on troveBundle, so the deps below are
+                            //   version-less
+    perLoader.set(true)     // dep-substitution rewrites trove-{module} →
+                            //   trove-{loader}-{module} at resolution time
   }
+}
+
+dependencies {
+  troveBundle("me.roundaround:trove-config-gui")
+  troveBundle("me.roundaround:trove-network")
+  // Transitive closure (config, gui, observables, core) flows from each
+  // module's published POM. Allay does not introspect a hand-written module
+  // list — the graph lives in §3.4 and is realized in Trove's POMs.
 }
 ```
 
-…and Allay does the rest, per Allay SPEC §5.4 and §5.9. The contract Trove
-makes with Allay is summarized below.
+…and Allay does the rest, per Allay SPEC §4.1, §5.4, and §5.9. The contract
+Trove makes with Allay is summarized below.
 
 ### 6.1. Allay parameterization required
 
 Allay's library identity is currently hardcoded around `me.roundaround:roundalib`
 (Allay SPEC §5.4, §5.9, §"Library bundling has subtle non-obvious behavior" in
 Allay's CLAUDE.md). Trove's adoption requires Allay to parameterize the
-identity:
+identity *and* shift the consumer-side surface from a DSL-declared module list
+to a Gradle-configuration-driven flow:
 
 | Hardcoded today | Parameterized for Trove |
 |---|---|
-| `me.roundaround:roundalib:{module}` artifact pattern | `{coordinates}-{loader}-{module}` |
-| `me.roundaround.roundalib.*` relocation source | `me.roundaround.{libId}.*` derived from the coordinates |
-| `me.roundaround.roundalib.gen.BundleInfo` contract class | `me.roundaround.{libId}.gen.BundleInfo` |
-| `roundalibBundle` configuration name | `{libId}Bundle` |
+| `me.roundaround:roundalib:{module}` artifact pattern | `{libGroup}:{libId}-{loader}-{module}` derived from `library_id` (§3.2 of Allay SPEC) |
+| `me.roundaround.roundalib.*` relocation source | `{libGroup}.{libId}.*` derived from `library_id` |
+| `me.roundaround.roundalib.gen.BundleInfo` contract class | `{libGroup}.{libId}.gen.BundleInfo` |
+| `roundalibBundle` configuration name | `{libId}Bundle`; created **eagerly at plugin-apply** so the consumer's `dependencies { troveBundle(...) }` block evaluates against an existing configuration |
 | `assets/roundalib/` resource-path rewrite source | `assets/{libId}/` |
 | `*.mixins.json` package field rewrite | unchanged (already content-aware) |
-| `LibModule` enum | a generic interface or a Trove-defined enum |
+| Consumer-declared `modules.set(...)` + `moduleDependencies.set(...)` mirror of the library's internal graph | Removed. Module deps are declared as ordinary Maven coords on the `{libId}Bundle` configuration; transitive closure flows from the published POMs (§3.4); module versions are pinned by the BOM platform Allay adds from `library.version` (§3.3). |
 
-The parameterization is invisible to existing RoundaLib consumers: Allay
-defaults to the `roundalib` identity if nothing else is set. Trove consumers
-opt into the `trove` identity via the `library.coordinates` DSL field.
+The parameterization is invisible to existing RoundaLib consumers as long as
+RoundaLib keeps shipping the same artifact-id pattern; Trove consumers opt in
+via the `library_id` property in `gradle.properties`.
 
 For this spec to be implementable without an Allay change, a tracking issue
 must accompany the Trove rewrite that lands the parameterization in Allay
@@ -569,41 +631,49 @@ first.
 
 ### 6.2. Module selection and transitive expansion
 
-`TroveModule` enum:
+There is no `TroveModule` enum, no consumer-visible
+"declare what to bundle" type, and no `LibModule.expandIds` machinery. The
+consumer declares the module deps it wants directly on `troveBundle`; Gradle
+walks each module's POM and resolves the closure transitively. The graph
+lives once, in the source of truth — the published POMs — and the rules in
+§3.4 (`api(...)` for inter-module, `compileOnly(...)` for loader/game)
+are what make that closure resolve correctly.
 
-```
-CORE
-OBSERVABLES
-CONFIG          // depends on CORE, OBSERVABLES
-CONFIG_GUI      // depends on CONFIG, GUI, OBSERVABLES
-GUI
-NETWORK
-```
-
-Allay's `LibModule.expandIds` must encode this dependency graph (§3.4) so that
-selecting `CONFIG_GUI` pulls `CONFIG`, `GUI`, and `OBSERVABLES` automatically.
-Selecting `CONFIG` pulls `CORE` and `OBSERVABLES`. Selecting any module pulls
-nothing else implicitly beyond its declared dependencies.
+A consumer that declares `troveBundle("me.roundaround:trove-config-gui")`
+gets `trove-config`, `trove-gui`, `trove-observables` (and via `trove-config`,
+`trove-core`) on the configuration without further declaration. With
+`library.perLoader = true`, all of those resolve through the
+loader-axis-rewrite to their `trove-{loader}-{module}` variants.
 
 ### 6.3. Loader-axis selection
 
-The consumer's Allay project knows its loader (Fabric vs. NeoForge) from its
-own configuration. Allay forms the per-module artifact coordinates by
-combining:
+The consumer's Allay project knows its loader (Fabric vs. NeoForge) from
+`gradle.properties` (`loader=fabric|neoforge`). Setting `library.perLoader = true`
+in the `allay { library { … } }` DSL turns on Allay's
+*dependency-substitution* rule (Allay SPEC §4.1) that rewrites
+`{libGroup}:{libId}-{module}` → `{libGroup}:{libId}-{loader}-{module}` at
+`troveBundle` resolution time. The consumer's `dependencies { … }` block
+therefore stays loader-portable across multi-loader builds:
+`troveBundle("me.roundaround:trove-config-gui")` resolves to
+`me.roundaround:trove-fabric-config-gui:V+MC` in a Fabric build and
+`me.roundaround:trove-neoforge-config-gui:V+MC` in a NeoForge build, with no
+consumer-side conditionals.
 
-```
-{coordinates}-{loader}-{module-id}:{libVersion}+{minecraftVersion}
-```
-
-…where `{loader}` is the consumer's loader name. Trove's responsibility is to
-publish those coordinates; Allay's responsibility is to compose them.
+Trove's responsibility is to publish the loader-axis coordinates; Allay's
+responsibility is to compose / rewrite them.
 
 ### 6.4. What Allay does at the consumer's build (recap)
 
 Verbatim from Allay SPEC §5.4 and §5.9, applied to Trove:
 
-1. Resolves each requested Trove module's binary JAR onto the
-   `troveBundle` configuration (non-transitive past Trove's own module graph).
+1. Creates the `troveBundle` configuration eagerly at plugin-apply
+   (`transitive = true`), adds `me.roundaround:trove-bom:{V}+{MC}` as a
+   `platform(...)` dependency, registers the per-loader dependency-substitution
+   rule when `library.perLoader = true`, and (when `library.local = true`)
+   pins resolution of `me.roundaround:trove-*` to `mavenLocal()` via an
+   exclusive content filter. The consumer's `dependencies { troveBundle(...) }`
+   declarations resolve against this configuration; transitive closure flows
+   from each module's published POM per §3.4.
 2. Generates `me.roundaround.trove.gen.BundleInfo` into the consumer's main
    source set, with `MOD_ID`, `GROUP_ID`, `VERSION`, `MINECRAFT_VERSION`,
    `FULL_VERSION` fields. Trove ships its own stub of this class so the modules
@@ -669,8 +739,12 @@ library, not a hosted mod, so Modrinth/CurseForge publishing (Allay SPEC
 Maven publishing follows Allay SPEC §5.8 verbatim. When `selfHostedMavenUser`
 and `selfHostedMavenPass` are set, every subproject's
 `publishMavenPublicationToRoundaroundMavenRepositoryRepository` task is
-configured. A repo-level convenience task `publishAll` aggregates all twelve
-publications.
+configured. A repo-level convenience task `publishAll` aggregates all
+**thirteen** publications: the twelve `(module, loader)` JARs plus the
+`me.roundaround:trove-bom` POM-only artifact (§3.3) that pins every module's
+version for consumer-side `troveBundle` resolution. The BOM is generated by a
+root-level Gradle task (no module subproject owns it — it references all of
+them) and is published alongside the rest.
 
 ### 7.2. Variants
 

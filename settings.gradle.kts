@@ -25,16 +25,22 @@ pluginManagement {
 rootProject.name = "trove"
 
 val modules = listOf("observables", "core", "network", "gui", "config", "config-gui")
+// Trove SPEC §1.1: Fabric, NeoForge, and Forge are all first-class v1 loader
+// targets. `forge` joins this list when the per-module Forge subprojects land
+// — tracked in workspace TASKS.md under "P5 – Trove Forge axis". Until then,
+// adding "forge" here would `include` projects whose source dirs don't exist
+// and break `./gradlew help` at startup.
 val loaders = listOf("fabric", "neoforge")
 
 // Project paths match the published mod_id (= archivesName) per subproject
 // so Gradle's variant-aware module identifier (group:name:version) is
-// unique across the twelve sibling subprojects. A nested path like
-// `:modules:{module}:{loader}` would give every loader subproject the leaf
-// name "fabric" or "neoforge" — which collides as a module identifier and
-// makes `api(project(":..."))` resolve back to whichever sibling Gradle
-// registered first, surfacing as "circular dependency on compileJava".
-// Directory layout is unchanged (still `modules/{module}/{loader}/`).
+// unique across the sibling subprojects (twelve today; eighteen once the
+// Forge axis ships). A nested path like `:modules:{module}:{loader}` would
+// give every loader subproject the leaf name "fabric"/"neoforge"/"forge" —
+// which collides as a module identifier and makes `api(project(":..."))`
+// resolve back to whichever sibling Gradle registered first, surfacing as
+// "circular dependency on compileJava". Directory layout is unchanged
+// (still `modules/{module}/{loader}/`).
 modules.forEach { module ->
     loaders.forEach { loader ->
         val name = "trove-$loader-$module"

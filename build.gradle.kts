@@ -28,10 +28,16 @@ version = "${properties["mod_version"]}+${properties["minecraft_version"]}"
 //   "troveBundle"("me.roundaround:trove-network")
 // The BOM resolves each to the matching `{version}+{minecraft_version}`.
 //
-// All 12 (loader × module) artifacts are listed unconditionally — the BOM
+// All (loader × module) artifacts are listed unconditionally — the BOM
 // is loader-agnostic; per-loader resolution happens consumer-side via
 // Allay's `library.perLoader` dependency-substitution rule (Allay SPEC
 // §5.4 step 3 / §3.2 `library_id`).
+//
+// Loader scope (SPEC §1.1): Fabric, NeoForge, and Forge are all first-class
+// v1 targets. The BOM currently lists 12 entries because the Forge axis
+// subprojects haven't landed yet; once they do, `troveLoaders` extends to
+// include "forge" and the BOM grows to 18 entries. The two lists in
+// `settings.gradle.kts` and here must stay in sync.
 private val troveModules = listOf("observables", "core", "network", "gui", "config", "config-gui")
 private val troveLoaders = listOf("fabric", "neoforge")
 

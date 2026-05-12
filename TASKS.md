@@ -15,9 +15,15 @@ sequencing stays coherent in one place.
   - **T2** POM hygiene smoke test in Trove root build — DONE 2026-05-12
     (`e5a2dad`); `checkPomHygiene` task locks Allay A6's compileOnly +
     test-scope contract for Trove. 12 subprojects checked, zero leaks.
-  - **T3** `me.roundaround:trove-bom` POM-only publication — unblocks
-    version-less `troveBundle(...)` lines in consumers.
-  - **T4** `publishAll` aggregator includes the BOM (12 → 13 artifacts).
+  - **T3** `me.roundaround:trove-bom` POM-only publication — DONE
+    2026-05-12 (`76e05d2`); root build now applies `java-platform` +
+    `maven-publish` and publishes the BOM at
+    `me.roundaround:trove-bom:{mod_version}+{minecraft_version}` with
+    all 12 `(loader, module)` artifacts pinned via
+    `<dependencyManagement>`.
+  - **T4** `publishAll` aggregator includes the BOM — DONE 2026-05-12
+    (`7e31ba8`); 12 → 13 artifacts; pre-existing publish-task-name
+    typo fixed in passing.
 - Six modules (`observables`, `core`, `network`, `gui`, `config`,
   `config-gui`) ported with zero `net.fabricmc.*` / `net.neoforged.*`
   imports under `me.roundaround.trove.*` (SPEC §2.1 lint:

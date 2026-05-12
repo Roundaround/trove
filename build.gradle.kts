@@ -1,5 +1,86 @@
 // Root build for Trove (SPEC §3.1). Allay is NOT applied at the root —
-// every (module, loader) subproject applies it on its own.
+// every (module, loader) subproject applies it on its own. The root build
+// owns one thing the subprojects can't (because it references all of them):
+// the `me.roundaround:trove-bom` POM-only artifact (SPEC §3.3, §7.1).
+
+plugins {
+    // First-class Gradle BOM support: declares a `javaPlatform` software
+    // component whose published POM has `<packaging>pom</packaging>` and a
+    // `<dependencyManagement>` section assembled from the project's
+    // `dependencies.constraints { … }` block. No JAR is produced.
+    `java-platform`
+    `maven-publish`
+}
+
+// Root coordinates. The BOM publication below overrides artifactId to
+// "trove-bom"; group + version are shared with the module artifacts so
+// `me.roundaround:trove-bom:{mod_version}+{minecraft_version}` matches the
+// rest of the publication graph (SPEC §3.3).
+group = (properties["group_id"] ?: "me.roundaround").toString()
+version = "${properties["mod_version"]}+${properties["minecraft_version"]}"
+
+// SPEC §3.3 BOM contract: every (loader, module) pair pinned at the current
+// release version. Consumers do `platform(me.roundaround:trove-bom:V+MC)` on
+// their `troveBundle` configuration (Allay SPEC §4.1 / §5.4 wire this
+// automatically from `library.version`), then declare per-module deps
+// without versions:
+//   "troveBundle"("me.roundaround:trove-config-gui")
+//   "troveBundle"("me.roundaround:trove-network")
+// The BOM resolves each to the matching `{version}+{minecraft_version}`.
+//
+// All 12 (loader × module) artifacts are listed unconditionally — the BOM
+// is loader-agnostic; per-loader resolution happens consumer-side via
+// Allay's `library.perLoader` dependency-substitution rule (Allay SPEC
+// §5.4 step 3 / §3.2 `library_id`).
+private val troveModules = listOf("observables", "core", "network", "gui", "config", "config-gui")
+private val troveLoaders = listOf("fabric", "neoforge")
+
+dependencies {
+    constraints {
+        troveModules.forEach { module ->
+            troveLoaders.forEach { loader ->
+                api("me.roundaround:trove-$loader-$module:$version")
+            }
+        }
+    }
+}
+
+publishing {
+    publications {
+        // POM-only publication. `from(components["javaPlatform"])` pulls the
+        // dependency constraints into <dependencyManagement> and emits a POM
+        // with <packaging>pom</packaging>. No artifacts are attached: no JAR,
+        // no sources JAR, no Javadoc JAR. (Gradle still emits the .module
+        // sidecar by default, which Gradle-native consumers can read instead
+        // of the POM. Harmless to keep — Maven consumers ignore .module.)
+        create<MavenPublication>("bom") {
+            artifactId = "trove-bom"
+            from(components["javaPlatform"])
+        }
+    }
+
+    // Repo registration mirrors Allay's subproject convention (SPEC §5.8 of
+    // Allay): the RoundaroundMaven remote is only registered when both
+    // credentials are present, so a credentials-free `publishToMavenLocal`
+    // still works for development. CI / release runs supply real creds via
+    // -PselfHostedMavenUser=… -PselfHostedMavenPass=… and the
+    // `publishBomPublicationToRoundaroundMavenRepositoryRepository` task
+    // materializes.
+    val mavenUser = providers.gradleProperty("selfHostedMavenUser").orNull
+    val mavenPass = providers.gradleProperty("selfHostedMavenPass").orNull
+    if (mavenUser != null && mavenPass != null) {
+        repositories {
+            maven {
+                name = "RoundaroundMaven"
+                url = uri("https://maven.rnda.dev/releases/")
+                credentials {
+                    username = mavenUser
+                    password = mavenPass
+                }
+            }
+        }
+    }
+}
 
 tasks.register("publishAll") {
     group = "publishing"

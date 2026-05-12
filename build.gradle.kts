@@ -84,12 +84,26 @@ publishing {
 
 tasks.register("publishAll") {
     group = "publishing"
-    description = "Publish every (module, loader) subproject to the Roundaround Maven repository."
+    description = "Publish all 13 Trove artifacts to the Roundaround Maven repository: " +
+            "the 12 (module, loader) JARs plus the trove-bom POM-only artifact."
+    // Per-subproject Maven publish tasks. Allay's PublishingConfigurator
+    // names them `publish{PubName}PublicationTo{RepoName}Repository` with
+    // PubName="maven" and RepoName="RoundaroundMaven" → single "Repository"
+    // suffix. (The previous double-Repository form was a pre-existing typo
+    // that left publishAll silently broken — fixed in passing here.)
     dependsOn(
         subprojects.map { sub ->
-            sub.path + ":publishMavenPublicationToRoundaroundMavenRepositoryRepository"
+            sub.path + ":publishMavenPublicationToRoundaroundMavenRepository"
         }
     )
+    // Root BOM publication. Same task-name convention; publication name is
+    // "bom" (see the `publishing { publications { create<MavenPublication>("bom") }` block
+    // above). The RoundaroundMaven repo + this task name both only exist
+    // when `selfHostedMavenUser` + `selfHostedMavenPass` are set (mirroring
+    // Allay's gating in CorePluginsConfigurator). publishAll is a
+    // credentialed-only operation by construction — without creds, every
+    // dependsOn target is absent and the task graph build fails fast.
+    dependsOn("publishBomPublicationToRoundaroundMavenRepository")
 }
 
 // SPEC §5.3 + Allay SPEC §5.3.1 contract verification (Trove TASKS T2).

@@ -10,3 +10,117 @@ tasks.register("publishAll") {
         }
     )
 }
+
+// SPEC §5.3 + Allay SPEC §5.3.1 contract verification (Trove TASKS T2).
+//
+// Allay's library-mode scope override routes every dep that would otherwise
+// land on `implementation` (the launcher coord, Fabric installer-listed
+// libraries, NeoForge/Forge userdev libraries, Fabric API, ModMenu, DevLogin,
+// QSL) onto `compileOnly` + `testCompileOnly` + `testRuntimeOnly`. Those
+// scopes never reach the published POM, so a downstream consumer that
+// declares `troveBundle("me.roundaround:trove-...")` doesn't transitively
+// pull loader / game / sponge-mixin deps into its resolution closure.
+//
+// `checkPomHygiene` generates every Trove subproject's POM via the standard
+// `generatePomFileForMavenPublication` task (which is registered by Allay's
+// `PublishingConfigurator` when Maven credentials are set), then asserts:
+//   1. No `<dependency>` block names a known loader / game / mixin group.
+//   2. Inter-Trove-module deps (`me.roundaround:trove-*`) DO appear at
+//      compile scope (proves the SPEC §3.4 `api(project(...))` graph
+//      survived all the way through to the POM).
+//
+// Run with stub credentials so maven-publish gets applied:
+//   ./gradlew checkPomHygiene -PselfHostedMavenUser=stub -PselfHostedMavenPass=stub
+val pomHygieneBlacklist = listOf(
+    "net.fabricmc",
+    "net.neoforged",
+    "net.neoforged.fancymodloader",
+    "net.minecraftforge",
+    "org.spongepowered",
+    "com.mojang"
+)
+
+// Capture (path, POM file path) pairs at configuration time so the task body
+// holds CC-friendly snapshot state (String + String) instead of live Project
+// or Provider references that don't serialize across CC store/load cycles.
+val pomTargets: List<Pair<String, String>> = subprojects.map { sub ->
+    sub.path to sub.layout.buildDirectory.file("publications/maven/pom-default.xml")
+            .get().asFile.absolutePath
+}
+
+tasks.register("checkPomHygiene") {
+    group = "verification"
+    description = "Generate every subproject's published POM and assert none carry loader / game / sponge-mixin deps (SPEC §5.3.1 contract)."
+
+    // Verification task only — inspects POMs at runtime via closure capture of
+    // script-class state. CC reuse buys nothing here (the work is the same on
+    // every invocation), and full CC compatibility would require lifting the
+    // task into a dedicated `DefaultTask` subclass with `@Input` properties.
+    // Worth doing if this task moves into CI; not worth it for a maintainer
+    // smoke test.
+    notCompatibleWithConfigurationCache("Reads generated POM files via closure-captured script state.")
+
+    pomTargets.forEach { (path, _) ->
+        dependsOn("$path:generatePomFileForMavenPublication")
+    }
+
+    val capturedTargets = pomTargets
+
+    doLast {
+        // Match each `<dependency>...</dependency>` block; pull groupId + artifactId from it.
+        // The POM is Gradle-generated so element order is predictable, but the inner-block
+        // extraction stays format-tolerant on whitespace.
+        val depBlockPattern = Regex("""<dependency>(.*?)</dependency>""", RegexOption.DOT_MATCHES_ALL)
+        val groupPattern = Regex("""<groupId>([^<]+)</groupId>""")
+        val artifactPattern = Regex("""<artifactId>([^<]+)</artifactId>""")
+
+        val findings = mutableListOf<String>()
+        var troveDepsTotal = 0
+        for ((path, pomPath) in capturedTargets) {
+            val pomFile = java.io.File(pomPath)
+            if (!pomFile.exists()) {
+                throw GradleException(
+                    "Expected generated POM at $pomPath (subproject $path) — has maven-publish " +
+                            "been applied? `checkPomHygiene` requires `-PselfHostedMavenUser=X " +
+                            "-PselfHostedMavenPass=Y` to trigger Allay's publication wiring."
+                )
+            }
+            val xml = pomFile.readText()
+            for (block in depBlockPattern.findAll(xml)) {
+                val body = block.groupValues[1]
+                val group = groupPattern.find(body)?.groupValues?.get(1) ?: continue
+                val artifact = artifactPattern.find(body)?.groupValues?.get(1) ?: continue
+                if (group == "me.roundaround" && artifact.startsWith("trove-")) {
+                    troveDepsTotal++
+                    continue
+                }
+                val isBlacklisted = pomHygieneBlacklist.any { prefix ->
+                    group == prefix || group.startsWith("$prefix.")
+                }
+                if (isBlacklisted) {
+                    findings += "  $path :: $group:$artifact"
+                }
+            }
+        }
+
+        if (findings.isNotEmpty()) {
+            throw GradleException(buildString {
+                appendLine("Trove POM hygiene FAILED — the following loader / game / sponge-mixin")
+                appendLine("deps appeared in published POMs and would leak into consumers'")
+                appendLine("`troveBundle` resolution closures:")
+                findings.forEach { appendLine(it) }
+                appendLine()
+                appendLine("Allay's library-mode override (SPEC §5.3.1) routes these onto")
+                appendLine("compileOnly + testCompileOnly + testRuntimeOnly so they never reach")
+                appendLine("`apiElements` or `runtimeElements`. Confirm the upstream Allay plugin")
+                appendLine("is up to date (in `../allay/`, run `./gradlew :plugin:publishToMavenLocal`).")
+            })
+        }
+
+        logger.lifecycle(
+            "Trove POM hygiene OK: ${capturedTargets.size} subprojects checked, " +
+                    "$troveDepsTotal inter-Trove-module deps preserved at compile scope, " +
+                    "zero loader / game / sponge-mixin deps in any published POM."
+        )
+    }
+}

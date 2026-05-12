@@ -12,8 +12,9 @@ sequencing stays coherent in one place.
   driven by Allay's library-DSL redesign:
   - **T1** Trove modules use `api(project(...))` for inter-module deps —
     already shipped as part of Phase 3 cross-cutting wiring.
-  - **T2** POM hygiene smoke test in Trove root build — locks Allay
-    A6's compileOnly + test-scope contract for Trove.
+  - **T2** POM hygiene smoke test in Trove root build — DONE 2026-05-12
+    (`e5a2dad`); `checkPomHygiene` task locks Allay A6's compileOnly +
+    test-scope contract for Trove. 12 subprojects checked, zero leaks.
   - **T3** `me.roundaround:trove-bom` POM-only publication — unblocks
     version-less `troveBundle(...)` lines in consumers.
   - **T4** `publishAll` aggregator includes the BOM (12 → 13 artifacts).

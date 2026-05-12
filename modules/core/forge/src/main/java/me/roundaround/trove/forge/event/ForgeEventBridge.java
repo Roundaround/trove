@@ -1,0 +1,41 @@
+package me.roundaround.trove.forge.event;
+
+import me.roundaround.trove.event.ClientLifecycle;
+import me.roundaround.trove.event.ScreenInput;
+import me.roundaround.trove.forge.util.ForgePathAccessor;
+import net.minecraftforge.client.event.ScreenEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.server.ServerAboutToStartEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+
+import java.util.function.Predicate;
+
+// Trove SPEC §5.1: Forge-side event bridge — analog of NeoForgeEventBridge.
+// Forge 26.1's event API exposes a static BUS field on each event type;
+// addListener(Consumer) attaches a non-cancelling listener, addListener
+// with a Predicate attaches a maybe-cancelling listener (true → cancel).
+// Loader-internal — consumer code never references this class.
+public final class ForgeEventBridge {
+    private final ForgePathAccessor pathAccessor;
+
+    public ForgeEventBridge(ForgePathAccessor pathAccessor) {
+        this.pathAccessor = pathAccessor;
+    }
+
+    public void register() {
+        TickEvent.ClientTickEvent.Post.BUS.addListener(event -> ClientLifecycle.dispatchTick());
+
+        // ScreenEvent.KeyPressed.Pre is Cancellable; the Predicate form
+        // cancels when it returns true. ScreenInput.dispatch returns true
+        // when a Trove subscriber consumed the key, matching the
+        // setCanceled(true) shape used on the NeoForge side.
+        Predicate<ScreenEvent.KeyPressed.Pre> screenKeyListener =
+                event -> ScreenInput.dispatch(event.getScreen(), event.getInfo());
+        ScreenEvent.KeyPressed.Pre.BUS.addListener(screenKeyListener);
+
+        ServerAboutToStartEvent.BUS.addListener(
+                event -> this.pathAccessor.onServerStarting(event.getServer()));
+        ServerStoppedEvent.BUS.addListener(
+                event -> this.pathAccessor.onServerStopped());
+    }
+}

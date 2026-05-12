@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "package": "me.roundaround.trove.client.gui.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "GuiGraphicsExtractorAccessor"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

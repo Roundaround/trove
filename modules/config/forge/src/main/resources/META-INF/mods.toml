@@ -1,0 +1,37 @@
+modLoader = "javafml"
+loaderVersion = "[62,)"
+license = "MIT"
+
+[[mods]]
+modId = "trove-forge-config"
+version = "5.0.0+26.1"
+displayName = "Trove (Forge) — config"
+description = "Strongly-typed config option model and file-backed stores for Trove. Stripped at consumer bundle time per Allay SPEC §5.4 step 5."
+
+[[dependencies.trove-forge-config]]
+modId = "forge"
+type = "required"
+versionRange = "[62,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.trove-forge-config]]
+modId = "minecraft"
+type = "required"
+versionRange = "[26.1,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.trove-forge-config]]
+modId = "trove-forge-core"
+type = "required"
+versionRange = "[5.0.0,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.trove-forge-config]]
+modId = "trove-forge-observables"
+type = "required"
+versionRange = "[5.0.0,)"
+ordering = "AFTER"
+side = "BOTH"

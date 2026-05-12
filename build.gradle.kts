@@ -34,12 +34,11 @@ version = "${properties["mod_version"]}+${properties["minecraft_version"]}"
 // §5.4 step 3 / §3.2 `library_id`).
 //
 // Loader scope (SPEC §1.1): Fabric, NeoForge, and Forge are all first-class
-// v1 targets. The BOM currently lists 12 entries because the Forge axis
-// subprojects haven't landed yet; once they do, `troveLoaders` extends to
-// include "forge" and the BOM grows to 18 entries. The two lists in
-// `settings.gradle.kts` and here must stay in sync.
+// v1 targets. With the Forge axis landed (P5.1 / P5.2), the BOM emits 18
+// entries (6 modules × 3 loaders). The two lists in `settings.gradle.kts`
+// and here must stay in sync.
 private val troveModules = listOf("observables", "core", "network", "gui", "config", "config-gui")
-private val troveLoaders = listOf("fabric", "neoforge")
+private val troveLoaders = listOf("fabric", "neoforge", "forge")
 
 dependencies {
     constraints {
@@ -90,8 +89,8 @@ publishing {
 
 tasks.register("publishAll") {
     group = "publishing"
-    description = "Publish all 13 Trove artifacts to the Roundaround Maven repository: " +
-            "the 12 (module, loader) JARs plus the trove-bom POM-only artifact."
+    description = "Publish all 19 Trove artifacts to the Roundaround Maven repository: " +
+            "the 18 (module, loader) JARs plus the trove-bom POM-only artifact."
     // Per-subproject Maven publish tasks. Allay's PublishingConfigurator
     // names them `publish{PubName}PublicationTo{RepoName}Repository` with
     // PubName="maven" and RepoName="RoundaroundMaven" → single "Repository"

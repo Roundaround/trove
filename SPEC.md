@@ -477,7 +477,7 @@ TOML), pending/saved-value listeners.
   `StringConfigOption`, `EnumConfigOption<E>`, `PositionConfigOption`,
   `StringListConfigOption`.
 - `config.value.*` — value types used by options: `Position`, `Difficulty`,
-  `GameMode`, `GuiTheme`, `GuiAlignment`, `GuiAlignmentWithCenter`, `EnumValue`.
+  `GameType`, `GuiTheme`, `GuiAlignment`, `GuiAlignmentWithCenter`, `EnumValue`.
 - `config.manage.ModConfig` and `ModConfigImpl` — the consumer-facing mod
   config root. Holds a `ConfigStore`, a list of options, and the listener wiring.
 - `config.manage.store.ConfigStore` and concrete stores:

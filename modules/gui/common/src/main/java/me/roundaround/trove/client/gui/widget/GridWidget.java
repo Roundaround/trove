@@ -1,18 +1,12 @@
 package me.roundaround.trove.client.gui.widget;
 
+import me.roundaround.trove.client.gui.layout.SizableLayoutWidget;
+import me.roundaround.trove.client.gui.util.Axis;
 import me.roundaround.trove.client.gui.util.Coords;
 import me.roundaround.trove.client.gui.util.GuiUtil;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.AbstractContainerWidget;
-import net.minecraft.client.gui.components.AbstractScrollArea;
-import net.minecraft.client.gui.components.Renderable;
-import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.layouts.Layout;
 import net.minecraft.client.gui.layouts.LayoutElement;
 import net.minecraft.client.gui.layouts.LayoutSettings;
-import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.gui.narration.NarrationSupplier;
-import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
 
@@ -20,7 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
-public class ResponsiveGridWidget extends AbstractContainerWidget implements Layout {
+public class GridWidget extends SizableLayoutWidget {
   private final List<CellWidget<?>> cells = new ArrayList<>();
   private final List<LayoutElement> widgets = new ArrayList<>();
   private final LayoutSettings cellPositioner = LayoutSettings.defaults();
@@ -31,34 +25,25 @@ public class ResponsiveGridWidget extends AbstractContainerWidget implements Lay
   private int rowSpacing = GuiUtil.PADDING;
   private int columnSpacing = GuiUtil.PADDING;
   private Float relative = null;
-  private int contentHeight = 0;
 
-  public ResponsiveGridWidget(int width, int height, int columnWidth, int rowHeight) {
+  public GridWidget(int width, int height, int columnWidth, int rowHeight) {
     this(0, 0, width, height, columnWidth, rowHeight, Axis.HORIZONTAL);
   }
 
-  public ResponsiveGridWidget(int x, int y, int width, int height, int columnWidth, int rowHeight) {
+  public GridWidget(int x, int y, int width, int height, int columnWidth, int rowHeight) {
     this(x, y, width, height, columnWidth, rowHeight, Axis.HORIZONTAL);
   }
 
-  public ResponsiveGridWidget(int width, int height, int columnWidth, int rowHeight, Axis flowAxis) {
+  public GridWidget(int width, int height, int columnWidth, int rowHeight, Axis flowAxis) {
     this(0, 0, width, height, columnWidth, rowHeight, flowAxis);
   }
 
-  public ResponsiveGridWidget(int x, int y, int width, int height, int columnWidth, int rowHeight, Axis flowAxis) {
-    super(x, y, width, height, CommonComponents.EMPTY, AbstractScrollArea.defaultSettings(rowHeight / 2));
+  public GridWidget(int x, int y, int width, int height, int columnWidth, int rowHeight, Axis flowAxis) {
+    super(x, y, width, height);
 
     this.columnWidth = columnWidth;
     this.rowHeight = rowHeight;
     this.flowAxis = flowAxis;
-  }
-
-  @Override
-  public List<? extends GuiEventListener> children() {
-    return this.widgets.stream()
-        .filter((widget) -> widget instanceof GuiEventListener)
-        .map((widget) -> (GuiEventListener) widget)
-        .toList();
   }
 
   @Override
@@ -74,12 +59,9 @@ public class ResponsiveGridWidget extends AbstractContainerWidget implements Lay
 
     Coords offset = this.getCenteredOffset();
 
-    int numRows = 0;
     for (CellWidget<?> cell : this.cells) {
       int column = this.flowAxis == Axis.HORIZONTAL ? main : other;
       int row = this.flowAxis == Axis.HORIZONTAL ? other : main;
-
-      numRows = Math.max(numRows, row);
 
       cell.setPosition(
           this.calcPosX(column) + offset.x(),
@@ -95,19 +77,7 @@ public class ResponsiveGridWidget extends AbstractContainerWidget implements Lay
       }
     }
 
-    Layout.super.arrangeElements();
-
-    this.contentHeight = numRows * (this.rowHeight + this.rowSpacing) + this.rowSpacing;
-  }
-
-  @Override
-  protected int contentHeight() {
-    return this.contentHeight;
-  }
-
-  @Override
-  protected double scrollRate() {
-    return (double) (this.rowHeight + this.rowSpacing) / 2.0;
+    super.arrangeElements();
   }
 
   private int getMaxCountForMainAxis() {
@@ -146,53 +116,35 @@ public class ResponsiveGridWidget extends AbstractContainerWidget implements Lay
     return this.getY() + row * (this.rowHeight + this.rowSpacing);
   }
 
-  @Override
-  protected void updateWidgetNarration(NarrationElementOutput builder) {
-    this.widgets.forEach((widget) -> {
-      if (widget instanceof NarrationSupplier narratable) {
-        narratable.updateNarration(builder);
-      }
-    });
-  }
-
-  @Override
-  protected void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
-    this.widgets.forEach((widget) -> {
-      if (widget instanceof Renderable drawable) {
-        drawable.extractRenderState(context, mouseX, mouseY, delta);
-      }
-    });
-  }
-
-  public ResponsiveGridWidget rowSpacing(int rowSpacing) {
+  public GridWidget rowSpacing(int rowSpacing) {
     this.rowSpacing = rowSpacing;
     return this;
   }
 
-  public ResponsiveGridWidget columnSpacing(int columnSpacing) {
+  public GridWidget columnSpacing(int columnSpacing) {
     this.columnSpacing = columnSpacing;
     return this;
   }
 
-  public ResponsiveGridWidget spacing(int spacing) {
+  public GridWidget spacing(int spacing) {
     this.rowSpacing = spacing;
     this.columnSpacing = spacing;
     return this;
   }
 
-  public ResponsiveGridWidget alignedStart() {
+  public GridWidget alignedStart() {
     return this.aligned(0f);
   }
 
-  public ResponsiveGridWidget centered() {
+  public GridWidget centered() {
     return this.aligned(0.5f);
   }
 
-  public ResponsiveGridWidget alignedEnd() {
+  public GridWidget alignedEnd() {
     return this.aligned(1f);
   }
 
-  public ResponsiveGridWidget aligned(float relative) {
+  public GridWidget aligned(float relative) {
     this.relative = relative;
     return this;
   }
@@ -236,10 +188,6 @@ public class ResponsiveGridWidget extends AbstractContainerWidget implements Lay
   public void clear() {
     this.widgets.clear();
     this.cells.clear();
-  }
-
-  public enum Axis {
-    HORIZONTAL, VERTICAL;
   }
 
   public static class CellWidget<T extends LayoutElement> {

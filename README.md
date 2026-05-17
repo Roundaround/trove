@@ -11,7 +11,7 @@ A shared library for Minecraft mods on **Minecraft 26.1+**, consumed as a binary
 | `core` | Cross-cutting utilities + adapters: `PathAccessor`, `LoggerOutputStream`, `Env` (replaces `EnvType`/`Dist`), `ClientLifecycle`, `ScreenInput` | — |
 | `observables` | Reactive `Observable<T>` / `Subject<T>` / `Computed<T>` primitives | — |
 | `config` | Typed `ConfigOption<T>` model, file-backed stores (game- + world-scoped), JSON/JSONC/Properties/YAML/TOML serializers, pending/saved listeners, `Panic` handling | `core`, `observables` |
-| `gui` | Layout primitives (`LinearLayoutWidget`, `ThreeSectionLayoutWidget`, `ResponsiveGridWidget`, …), widgets, icon sprites, `BaseScreen` scaffolding | — |
+| `gui` | Layout primitives (`LinearLayoutWidget`, `ThreeSectionLayoutWidget`, `GridWidget`, …), widgets, icon sprites, `BaseScreen` scaffolding | — |
 | `config-gui` | Editor screens + controls (`ConfigScreen`, `IntSliderControl`, `EnumCycleControl`, …) for `ModConfig` instances | `config`, `gui`, `observables` |
 | `network` | Packet codec utilities (`TrovePacketCodecs`), request/response correlation (`RequestTracker`) | — |
 

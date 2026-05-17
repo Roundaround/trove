@@ -521,7 +521,7 @@ icon/texture sprites, drawable widget bases, screen scaffolding.
     horizontal/vertical layout.
   - `screen.ThreeSectionLayoutWidget` — header/body/footer screen layout.
 - `client.gui.widget.*` — concrete widgets: `IntSliderWidget`,
-  `FloatSliderWidget`, `IconButtonWidget`, `ResponsiveGridWidget`,
+  `FloatSliderWidget`, `IconButtonWidget`, `GridWidget`,
   `ToggleWidget`, `ParentElementEntryListWidget`, `EmptyWidget`,
   `FlowListWidget`, `NarratableEntryListWidget`, `TooltipWidget`. Plus
   `widget.drawable.*`: `HorizontalLineWidget`, `LabelWidget`, `DrawableWidget`,

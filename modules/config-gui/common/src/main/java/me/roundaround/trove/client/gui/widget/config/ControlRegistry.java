@@ -22,7 +22,7 @@ public class ControlRegistry {
 
   private static void registerDefaults() {
     try {
-      register(BooleanConfigOption.class, ToggleControl::new);
+      register(BooleanConfigOption.class, CheckboxControl::new);
       register(StringConfigOption.class, TextControl::new);
       register(IntConfigOption.class, ControlRegistry::intControlFactory);
       register(FloatConfigOption.class, ControlRegistry::floatControlFactory);

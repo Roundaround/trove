@@ -240,6 +240,10 @@ public class ConfigListWidget extends ParentElementEntryListWidget<ConfigListWid
       return this.option;
     }
 
+    public Control<D, O> getControl() {
+      return this.control;
+    }
+
     public List<Subscription> initSubscriptions() {
       return List.of(this.control.initSubscriptions(),
           Observable.subscribeAll(this.option.isPendingDefault, this.option.isDisabled,

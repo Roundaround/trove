@@ -5,6 +5,7 @@ import me.roundaround.trove.client.gui.util.Axis;
 import me.roundaround.trove.client.gui.util.GuiUtil;
 import me.roundaround.trove.config.option.ConfigOption;
 import me.roundaround.trove.observable.Observable;
+import me.roundaround.trove.observable.Subject;
 import me.roundaround.trove.observable.Subscription;
 import net.minecraft.client.Minecraft;
 
@@ -12,7 +13,12 @@ public abstract class Control<D, O extends ConfigOption<D>> extends LinearLayout
   protected final Minecraft client;
   protected final O option;
 
-  protected boolean valid;
+  // Subject (not plain boolean) so consumers can observe validity transitions
+  // — e.g., ConfigScreen wires its save button's `active` flag to the aggregate
+  // of every contained Control's validity. Starts true; subclasses flip it on
+  // their first `initSubscriptions()` -> `update(...)` callback based on the
+  // option's pending value.
+  protected final Subject<Boolean> valid = Subject.of(true);
 
   protected Control(Minecraft client, O option, int width, int height) {
     super(Axis.HORIZONTAL, width, height);
@@ -28,15 +34,19 @@ public abstract class Control<D, O extends ConfigOption<D>> extends LinearLayout
   }
 
   public boolean isValid() {
+    return this.valid.get();
+  }
+
+  public Observable<Boolean> validObservable() {
     return this.valid;
   }
 
   public void markValid() {
-    this.valid = true;
+    this.valid.set(true);
   }
 
   public void markInvalid() {
-    this.valid = false;
+    this.valid.set(false);
   }
 
   public Subscription initSubscriptions() {

@@ -6,6 +6,7 @@ import java.util.Objects;
 
 import me.roundaround.trove.client.gui.layout.screen.ThreeSectionLayoutWidget;
 import me.roundaround.trove.client.gui.widget.config.ConfigListWidget;
+import me.roundaround.trove.client.gui.widget.config.Control;
 import me.roundaround.trove.config.manage.ModConfig;
 import me.roundaround.trove.observable.Subscription;
 import net.minecraft.client.gui.components.Button;
@@ -23,6 +24,7 @@ public class ConfigScreen extends Screen {
   protected final ArrayList<Subscription> subscriptions = new ArrayList<>();
 
   protected ConfigListWidget configListWidget;
+  protected Button doneButton;
   protected CloseAction closeAction = CloseAction.NOOP;
 
   public ConfigScreen(Screen parent, String modId, ModConfig... configs) {
@@ -68,6 +70,7 @@ public class ConfigScreen extends Screen {
     this.initHeader();
     this.initBody();
     this.initFooter();
+    this.wireSaveButtonValidity();
 
     this.layout.visitWidgets(this::addRenderableWidget);
     this.repositionElements();
@@ -88,7 +91,31 @@ public class ConfigScreen extends Screen {
 
   protected void initFooter() {
     this.layout.addFooter(Button.builder(CommonComponents.GUI_CANCEL, (button) -> this.cancel()).build());
-    this.layout.addFooter(Button.builder(CommonComponents.GUI_DONE, (button) -> this.done()).build());
+    this.doneButton = Button.builder(CommonComponents.GUI_DONE, (button) -> this.done()).build();
+    this.layout.addFooter(this.doneButton);
+  }
+
+  /**
+   * Wire the save button's {@code active} flag to the aggregate validity of
+   * every contained {@link Control}. A change in any control's validity fires
+   * the subscription and recomputes the {@code allMatch(Control::isValid)}
+   * aggregate (TR-012). When the list is empty (no option controls on screen)
+   * the save button is left enabled, matching the previous behavior.
+   */
+  protected void wireSaveButtonValidity() {
+    List<Control<?, ?>> controls = new ArrayList<>();
+    this.configListWidget.forEachEntry((entry) -> {
+      if (entry instanceof ConfigListWidget.OptionEntry<?, ?> optionEntry) {
+        controls.add(optionEntry.getControl());
+      }
+    });
+    if (controls.isEmpty()) {
+      return;
+    }
+    Runnable refresh = () -> this.doneButton.active = controls.stream().allMatch(Control::isValid);
+    for (Control<?, ?> control : controls) {
+      this.subscriptions.add(control.validObservable().subscribe(refresh::run));
+    }
   }
 
   @Override

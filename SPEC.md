@@ -523,12 +523,19 @@ icon/texture sprites, drawable widget bases, screen scaffolding.
 - `client.gui.widget.*` — concrete widgets: `IntSliderWidget`,
   `FloatSliderWidget`, `IconButtonWidget`, `GridWidget`,
   `ToggleWidget`, `ParentElementEntryListWidget`, `EmptyWidget`,
-  `FlowListWidget`, `NarratableEntryListWidget`, `TooltipWidget`. Plus
-  `widget.drawable.*`: `HorizontalLineWidget`, `LabelWidget`, `DrawableWidget`,
-  `FrameWidget`, `CrosshairWidget`.
+  `FlowListWidget`, `NarratableEntryListWidget`, `TooltipWidget`,
+  `SpriteWidget`, `ImageButtonWidget`, `LoadingButtonWidget`,
+  `VersionStamp`. Plus `widget.drawable.*`: `HorizontalLineWidget`,
+  `LabelWidget`, `DrawableWidget`, `FrameWidget`, `CrosshairWidget`.
 - `client.gui.screen.*` — `BaseScreen`, `ScreenParent`.
 - `client.gui.icon.*` — `Icon`, `BuiltinIcon` (the suite of bundled
   `assets/trove/textures/gui/sprites/icon/trove/*.png` icons), `CustomIcon`.
+- `client.gui.texture.*` — `SpriteContents` factories for runtime-built
+  sprites: `BasicTextureSprite` (load a single texture asset as a
+  `SpriteContents` without atlas registration), `LoadingSprite`
+  (generate a 2-frame animated placeholder while a real texture is in
+  flight), `VanillaIconSprite` (decode the `pack.png` of a server-resource
+  pack profile into a `SpriteContents`).
 - `client.gui.util.*` — `Alignment`, `Axis`, `Coords`, `Dimensions`, `FloatRect`,
   `FourSided`, `GuiUtil`, `IntRect`, `Spacing`.
 - `client.gui.render.state.*` — render-state types like

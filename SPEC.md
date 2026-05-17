@@ -632,15 +632,17 @@ dependencies {
 …and Allay does the rest, per Allay SPEC §4.1, §5.4, and §5.9. The contract
 Trove makes with Allay is summarized below.
 
-### 6.1. Allay parameterization required
+### 6.1. Allay parameterization (shipped)
 
-Allay's library identity is currently hardcoded around `me.roundaround:roundalib`
-(Allay SPEC §5.4, §5.9, §"Library bundling has subtle non-obvious behavior" in
-Allay's CLAUDE.md). Trove's adoption requires Allay to parameterize the
-identity *and* shift the consumer-side surface from a DSL-declared module list
-to a Gradle-configuration-driven flow:
+The library-identity parameterization that Trove's adoption originally
+required has shipped in Allay (workspace `TASKS.md` Phase 0–20
+feature-complete; verified end-to-end via `examplemod` M5 + P5.5). For
+historical context, the parameterization replaced hard-coded RoundaLib
+identity in Allay with `library_id`-driven derivations and shifted the
+consumer surface from a DSL-declared module list to a Gradle-configuration
+flow:
 
-| Hardcoded today | Parameterized for Trove |
+| Hardcoded in legacy Allay | Parameterized in current Allay |
 |---|---|
 | `me.roundaround:roundalib:{module}` artifact pattern | `{libGroup}:{libId}-{loader}-{module}` derived from `library_id` (§3.2 of Allay SPEC) |
 | `me.roundaround.roundalib.*` relocation source | `{libGroup}.{libId}.*` derived from `library_id` |
@@ -650,13 +652,11 @@ to a Gradle-configuration-driven flow:
 | `*.mixins.json` package field rewrite | unchanged (already content-aware) |
 | Consumer-declared `modules.set(...)` + `moduleDependencies.set(...)` mirror of the library's internal graph | Removed. Module deps are declared as ordinary Maven coords on the `{libId}Bundle` configuration; transitive closure flows from the published POMs (§3.4); module versions are pinned by the BOM platform Allay adds from `library.version` (§3.3). |
 
-The parameterization is invisible to existing RoundaLib consumers as long as
-RoundaLib keeps shipping the same artifact-id pattern; Trove consumers opt in
-via the `library_id` property in `gradle.properties`.
-
-For this spec to be implementable without an Allay change, a tracking issue
-must accompany the Trove rewrite that lands the parameterization in Allay
-first.
+Trove consumers opt in via the `library_id` property in `gradle.properties`;
+the historical `me.roundaround:roundalib` consumer path is unchanged because
+RoundaLib still publishes that artifact-id pattern. A future generic rename
+of `troveBundle` to `libBundle` is tracked separately in the workspace
+TASKS.md under AL-002.
 
 ### 6.2. Module selection and transitive expansion
 
@@ -853,9 +853,12 @@ or during implementation.
    smoke test is a CI choice, not a contract choice. The contract is
    per-subproject `./gradlew build` succeeding.
 
-4. **Sample mod / documentation.** A consumer-facing README, migration guide
-   from RoundaLib, and an example consumer project are valuable but outside
-   this spec's scope.
+4. **Sample mod / documentation.** A top-level consumer-facing README has
+   shipped (see [`README.md`](README.md)). An example consumer project
+   exists at [`../examplemod/`](../examplemod/), exercising every Trove
+   module on all three loaders. A migration guide from RoundaLib is
+   still out of scope and tracked separately in the workspace TASKS.md
+   under TR-008.
 
 5. **API stability guarantees.** Trove's public API is loader-neutral by
    construction (§2.1), but whether the v1 release is itself ABI-stable across
@@ -888,7 +891,9 @@ A reasonable order for the rewrite, end-to-end:
    working mod for Fabric, NeoForge, and Forge.
 
 Each step is a discrete, committable unit. None of them is "rewrite all six
-modules at once." The current implementation status is summarized in the
-workspace [`TASKS.md`](../claude-workdir/TASKS.md): Fabric + NeoForge axis
-ports are complete; the Forge axis port is queued as the next batch of
-implementation work.
+modules at once." All seven steps are complete in the v5.0.0-candidate
+state: all six modules ship on Fabric, NeoForge, and Forge (eighteen
+`(module, loader)` artifacts plus the `trove-bom`), end-to-end validated
+through [`../examplemod/`](../examplemod/). Outstanding polish + carryover
+items live in the workspace [`TASKS.md`](../claude-workdir/TASKS.md) under
+`TR-NNN`.

@@ -105,12 +105,12 @@ public class ConfigListWidget extends ParentElementEntryListWidget<ConfigListWid
     protected final LabelWidget label;
 
     protected ConfigEntry(
-        Font textRenderer, Component label, int index, int left, int top, int width) {
+        Font font, Component label, int index, int left, int top, int width) {
       super(index, left, top, width, HEIGHT);
 
       this.setMarginY(DEFAULT_MARGIN.getVertical() + GuiUtil.PADDING);
 
-      this.label = LabelWidget.builder(textRenderer, label)
+      this.label = LabelWidget.builder(font, label)
           .alignTextCenterX()
           .alignTextCenterY()
           .overflowBehavior(LabelWidget.OverflowBehavior.SCROLL)
@@ -144,12 +144,12 @@ public class ConfigListWidget extends ParentElementEntryListWidget<ConfigListWid
     protected final LabelWidget label;
 
     protected GroupEntry(
-        Font textRenderer, Component label, int index, int left, int top, int width) {
+        Font font, Component label, int index, int left, int top, int width) {
       super(index, left, top, width, HEIGHT);
 
       this.setMarginY(DEFAULT_MARGIN.getVertical());
 
-      this.label = LabelWidget.builder(textRenderer, label)
+      this.label = LabelWidget.builder(font, label)
           .alignTextCenterX()
           .alignTextCenterY()
           .overflowBehavior(LabelWidget.OverflowBehavior.SCROLL)

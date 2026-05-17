@@ -133,8 +133,8 @@ public class ThreeSectionLayoutWidget extends SizableLayoutWidget {
     this.footer.clearChildren();
   }
 
-  public LabelWidget addHeader(Font textRenderer, Component title) {
-    return this.header.add(LabelWidget.builder(textRenderer, title)
+  public LabelWidget addHeader(Font font, Component title) {
+    return this.header.add(LabelWidget.builder(font, title)
         .alignTextCenterX()
         .alignTextCenterY()
         .hideBackground()

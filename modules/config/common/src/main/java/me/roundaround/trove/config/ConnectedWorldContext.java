@@ -35,8 +35,8 @@ public enum ConnectedWorldContext {
     }
 
     Minecraft client = Minecraft.getInstance();
-    ClientLevel world = client.level;
-    if (world == null) {
+    ClientLevel level = client.level;
+    if (level == null) {
       return ConnectedWorldContext.NONE;
     }
 

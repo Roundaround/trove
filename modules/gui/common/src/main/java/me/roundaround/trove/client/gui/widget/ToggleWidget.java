@@ -32,7 +32,7 @@ public class ToggleWidget extends AbstractButton implements Layout {
       "widget/slider_handle_highlighted");
 
   private final Consumer<ToggleWidget> pressAction;
-  private final Font textRenderer;
+  private final Font font;
   private final Consumer<Boolean> valueChanged;
   private final ValueToTextMapper labelTextMapper;
   private final ValueToTextMapper valueTextMapper;
@@ -52,7 +52,7 @@ public class ToggleWidget extends AbstractButton implements Layout {
       int width,
       int height,
       Consumer<ToggleWidget> pressAction,
-      Font textRenderer,
+      Font font,
       ValueToTextMapper labelTextMapper,
       int controlWidth,
       int controlHeight,
@@ -66,7 +66,7 @@ public class ToggleWidget extends AbstractButton implements Layout {
     super(x, y, width, height, labelTextMapper.apply(initialValue));
 
     this.pressAction = pressAction;
-    this.textRenderer = textRenderer;
+    this.font = font;
     this.labelTextMapper = labelTextMapper;
 
     this.controlWidth = controlWidth;
@@ -80,7 +80,7 @@ public class ToggleWidget extends AbstractButton implements Layout {
     this.value = initialValue;
 
     this.layout = LinearLayoutWidget.horizontal().spacing(GuiUtil.PADDING / 2).defaultOffAxisContentAlignCenter();
-    this.displayLabel = this.layout.add(LabelWidget.builder(this.textRenderer, this.labelTextMapper.apply(this.value))
+    this.displayLabel = this.layout.add(LabelWidget.builder(this.font, this.labelTextMapper.apply(this.value))
         .configure(labelBuilderHook)
         .overflowBehavior(LabelWidget.OverflowBehavior.SCROLL)
         .alignTextRight()
@@ -124,7 +124,7 @@ public class ToggleWidget extends AbstractButton implements Layout {
     });
 
     if (this.valueTextMapper != null) {
-      this.valueLabel = this.layout.add(LabelWidget.builder(this.textRenderer, this.valueTextMapper.apply(this.value))
+      this.valueLabel = this.layout.add(LabelWidget.builder(this.font, this.valueTextMapper.apply(this.value))
           .configure(labelBuilderHook)
           .width(this.getValueWidth())
           .alignTextCenterX()
@@ -282,8 +282,8 @@ public class ToggleWidget extends AbstractButton implements Layout {
 
   protected int getValueWidth() {
     return Math.max(
-        this.textRenderer.width(this.valueTextMapper.apply(true)),
-        this.textRenderer.width(this.valueTextMapper.apply(false))
+        this.font.width(this.valueTextMapper.apply(true)),
+        this.font.width(this.valueTextMapper.apply(false))
     ) + LabelWidget.PADDING.getHorizontal();
   }
 
@@ -294,16 +294,16 @@ public class ToggleWidget extends AbstractButton implements Layout {
     return HANDLE_TEXTURE;
   }
 
-  public static Builder onOffBuilder(Font textRenderer, ValueToTextMapper labelTextMapper) {
-    return new Builder(textRenderer, labelTextMapper).showValue(ValueToTextMapper.onOff());
+  public static Builder onOffBuilder(Font font, ValueToTextMapper labelTextMapper) {
+    return new Builder(font, labelTextMapper).showValue(ValueToTextMapper.onOff());
   }
 
-  public static Builder yesNoBuilder(Font textRenderer, ValueToTextMapper labelTextMapper) {
-    return new Builder(textRenderer, labelTextMapper).showValue(ValueToTextMapper.yesNo());
+  public static Builder yesNoBuilder(Font font, ValueToTextMapper labelTextMapper) {
+    return new Builder(font, labelTextMapper).showValue(ValueToTextMapper.yesNo());
   }
 
-  public static Builder enabledDisabledBuilder(Font textRenderer, ValueToTextMapper labelTextMapper, String modId) {
-    return new Builder(textRenderer, labelTextMapper).showValue(ValueToTextMapper.enabledDisabled(modId));
+  public static Builder enabledDisabledBuilder(Font font, ValueToTextMapper labelTextMapper, String modId) {
+    return new Builder(font, labelTextMapper).showValue(ValueToTextMapper.enabledDisabled(modId));
   }
 
   public interface ValueToTextMapper extends Function<Boolean, Component> {
@@ -323,7 +323,7 @@ public class ToggleWidget extends AbstractButton implements Layout {
   }
 
   public static class Builder {
-    private final Font textRenderer;
+    private final Font font;
     private final ValueToTextMapper labelTextMapper;
 
     private int x = 0;
@@ -343,8 +343,8 @@ public class ToggleWidget extends AbstractButton implements Layout {
     private Consumer<LabelWidget.Builder> labelColor = null;
     private Consumer<LabelWidget.Builder> labelBgColor = null;
 
-    private Builder(Font textRenderer, ValueToTextMapper labelTextMapper) {
-      this.textRenderer = textRenderer;
+    private Builder(Font font, ValueToTextMapper labelTextMapper) {
+      this.font = font;
       this.labelTextMapper = labelTextMapper;
     }
 
@@ -495,7 +495,7 @@ public class ToggleWidget extends AbstractButton implements Layout {
           this.width,
           this.height,
           this.pressAction,
-          this.textRenderer,
+          this.font,
           this.labelTextMapper,
           this.controlWidth,
           this.controlHeight,

@@ -18,7 +18,7 @@ import java.util.function.Consumer;
 public class LabelWidget extends DrawableWidget {
   public static final Spacing PADDING = Spacing.of(2, 2, 1, 3);
 
-  private final Font textRenderer;
+  private final Font font;
 
   private List<Component> lines;
   private int color;
@@ -37,7 +37,7 @@ public class LabelWidget extends DrawableWidget {
   private boolean inBatchUpdate = false;
 
   private LabelWidget(
-      Font textRenderer,
+      Font font,
       List<Component> lines,
       int color,
       int x,
@@ -59,7 +59,7 @@ public class LabelWidget extends DrawableWidget {
   ) {
     super(x, y, width, height, CommonComponents.EMPTY);
 
-    this.textRenderer = textRenderer;
+    this.font = font;
     this.lines = new ArrayList<>(lines);
     this.color = color;
     this.alignSelfX = alignSelfX;
@@ -120,14 +120,14 @@ public class LabelWidget extends DrawableWidget {
   }
 
   private Dimensions getFullTextDimensions() {
-    return Dimensions.of(this.lines.stream().mapToInt(this.textRenderer::width).max().orElse(0),
-        this.lines.size() * this.textRenderer.lineHeight +
+    return Dimensions.of(this.lines.stream().mapToInt(this.font::width).max().orElse(0),
+        this.lines.size() * this.font.lineHeight +
             (this.lines.size() - 1) * this.lineSpacing
     );
   }
 
   private Dimensions getWrappedTextDimensions() {
-    return GuiUtil.measureWrappedText(this.textRenderer,
+    return GuiUtil.measureWrappedText(this.font,
         this.lines.getFirst(),
         this.getAvailableWidth(),
         this.maxLines,
@@ -177,12 +177,12 @@ public class LabelWidget extends DrawableWidget {
     Component line = this.lines.get(index);
     int x = this.textBounds.left();
     int y =
-        this.textBounds.top() + GuiUtil.getLineYOffset(this.textRenderer, index, this.lineSpacing);
+        this.textBounds.top() + GuiUtil.getLineYOffset(this.font, index, this.lineSpacing);
     int viewportWidth = this.textBounds.getWidth();
 
     switch (overflowBehavior) {
       case SHOW, CLIP -> GuiUtil.drawText(context,
-          this.textRenderer,
+          this.font,
           line,
           x,
           y,
@@ -192,7 +192,7 @@ public class LabelWidget extends DrawableWidget {
           this.alignTextX
       );
       case TRUNCATE -> GuiUtil.drawTruncatedText(context,
-          this.textRenderer,
+          this.font,
           line,
           x,
           y,
@@ -202,7 +202,7 @@ public class LabelWidget extends DrawableWidget {
           this.alignTextX
       );
       case WRAP -> GuiUtil.drawWrappedText(context,
-          this.textRenderer,
+          this.font,
           line,
           x,
           y,
@@ -214,7 +214,7 @@ public class LabelWidget extends DrawableWidget {
           this.alignTextX
       );
       case SCROLL -> GuiUtil.drawScrollingText(context,
-          this.textRenderer,
+          this.font,
           line,
           x,
           y,
@@ -251,7 +251,7 @@ public class LabelWidget extends DrawableWidget {
 
   public int getDefaultHeight() {
     int lines = Math.max(1, this.getLineCount());
-    return lines * this.textRenderer.lineHeight + (lines - 1) * this.lineSpacing +
+    return lines * this.font.lineHeight + (lines - 1) * this.lineSpacing +
         PADDING.getVertical();
   }
 
@@ -437,30 +437,30 @@ public class LabelWidget extends DrawableWidget {
     return Math.max(0, this.showBackground ? this.height - PADDING.getVertical() : this.height);
   }
 
-  public static Builder builder(Font textRenderer, Component text) {
-    return new Builder(textRenderer, text);
+  public static Builder builder(Font font, Component text) {
+    return new Builder(font, text);
   }
 
-  public static Builder builder(Font textRenderer, List<Component> lines) {
-    return new Builder(textRenderer, lines);
+  public static Builder builder(Font font, List<Component> lines) {
+    return new Builder(font, lines);
   }
 
-  public static int getDefaultHeight(Font textRenderer) {
-    return getDefaultHeight(textRenderer, 1);
+  public static int getDefaultHeight(Font font) {
+    return getDefaultHeight(font, 1);
   }
 
-  public static int getDefaultHeight(Font textRenderer, int lines) {
-    return getDefaultHeight(textRenderer, lines, 0);
+  public static int getDefaultHeight(Font font, int lines) {
+    return getDefaultHeight(font, lines, 0);
   }
 
   public static int getDefaultHeight(
-      Font textRenderer, int lines, int spacing
+      Font font, int lines, int spacing
   ) {
-    return lines * textRenderer.lineHeight + (lines - 1) * spacing + PADDING.getVertical();
+    return lines * font.lineHeight + (lines - 1) * spacing + PADDING.getVertical();
   }
 
   public static class Builder {
-    private final Font textRenderer;
+    private final Font font;
     private final List<Component> lines;
 
     private int x;
@@ -481,16 +481,16 @@ public class LabelWidget extends DrawableWidget {
     private Tooltip tooltip = null;
     private Duration tooltipDelay = null;
 
-    public Builder(Font textRenderer) {
-      this(textRenderer, List.of());
+    public Builder(Font font) {
+      this(font, List.of());
     }
 
-    public Builder(Font textRenderer, Component text) {
-      this(textRenderer, List.of(text));
+    public Builder(Font font, Component text) {
+      this(font, List.of(text));
     }
 
-    public Builder(Font textRenderer, List<Component> lines) {
-      this.textRenderer = textRenderer;
+    public Builder(Font font, List<Component> lines) {
+      this.font = font;
       this.lines = new ArrayList<>(lines);
     }
 
@@ -671,7 +671,7 @@ public class LabelWidget extends DrawableWidget {
     }
 
     public LabelWidget build() {
-      return new LabelWidget(this.textRenderer,
+      return new LabelWidget(this.font,
           this.lines,
           this.color,
           this.x,

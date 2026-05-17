@@ -110,31 +110,31 @@ public final class GuiUtil {
 
   public static void drawText(
       GuiGraphicsExtractor context,
-      Font textRenderer,
+      Font font,
       Component text,
       int x,
       int y,
       int color,
       boolean shadow
   ) {
-    drawText(context, textRenderer, text.getVisualOrderText(), x, y, color, shadow);
+    drawText(context, font, text.getVisualOrderText(), x, y, color, shadow);
   }
 
   public static void drawText(
       GuiGraphicsExtractor context,
-      Font textRenderer,
+      Font font,
       FormattedCharSequence text,
       int x,
       int y,
       int color,
       boolean shadow
   ) {
-    drawText(context, textRenderer, text, x, y, color, shadow, 0, Alignment.START);
+    drawText(context, font, text, x, y, color, shadow, 0, Alignment.START);
   }
 
   public static void drawText(
       GuiGraphicsExtractor context,
-      Font textRenderer,
+      Font font,
       Component text,
       int x,
       int y,
@@ -143,12 +143,12 @@ public final class GuiUtil {
       int viewWidth,
       Alignment alignment
   ) {
-    drawText(context, textRenderer, text.getVisualOrderText(), x, y, color, shadow, viewWidth, alignment);
+    drawText(context, font, text.getVisualOrderText(), x, y, color, shadow, viewWidth, alignment);
   }
 
   public static void drawText(
       GuiGraphicsExtractor context,
-      Font textRenderer,
+      Font font,
       FormattedCharSequence text,
       int x,
       int y,
@@ -157,13 +157,13 @@ public final class GuiUtil {
       int viewWidth,
       Alignment alignment
   ) {
-    int textWidth = textRenderer.width(text);
-    context.text(textRenderer, text, alignment.getPosInContainer(x, viewWidth, textWidth), y, color, shadow);
+    int textWidth = font.width(text);
+    context.text(font, text, alignment.getPosInContainer(x, viewWidth, textWidth), y, color, shadow);
   }
 
   public static void drawTruncatedText(
       GuiGraphicsExtractor context,
-      Font textRenderer,
+      Font font,
       Component text,
       int x,
       int y,
@@ -171,12 +171,12 @@ public final class GuiUtil {
       boolean shadow,
       int viewWidth
   ) {
-    drawTruncatedText(context, textRenderer, text, x, y, color, shadow, viewWidth, Alignment.START);
+    drawTruncatedText(context, font, text, x, y, color, shadow, viewWidth, Alignment.START);
   }
 
   public static void drawTruncatedText(
       GuiGraphicsExtractor context,
-      Font textRenderer,
+      Font font,
       Component text,
       int x,
       int y,
@@ -185,18 +185,18 @@ public final class GuiUtil {
       int viewWidth,
       Alignment alignment
   ) {
-    if (textRenderer.width(text) < viewWidth) {
-      drawText(context, textRenderer, text, x, y, color, shadow, viewWidth, alignment);
+    if (font.width(text) < viewWidth) {
+      drawText(context, font, text, x, y, color, shadow, viewWidth, alignment);
       return;
     }
 
     MutableComponent ellipsis = CommonComponents.ELLIPSIS.copy().setStyle(text.getStyle());
-    FormattedText trimmed = textRenderer.substrByWidth(text, viewWidth - textRenderer.width(ellipsis));
+    FormattedText trimmed = font.substrByWidth(text, viewWidth - font.width(ellipsis));
     trimmed = FormattedText.composite(trimmed, ellipsis);
 
     drawText(
         context,
-        textRenderer,
+        font,
         Language.getInstance().getVisualOrder(trimmed),
         x,
         y,
@@ -209,7 +209,7 @@ public final class GuiUtil {
 
   public static void drawWrappedText(
       GuiGraphicsExtractor context,
-      Font textRenderer,
+      Font font,
       Component text,
       int x,
       int y,
@@ -217,12 +217,12 @@ public final class GuiUtil {
       boolean shadow,
       int viewWidth
   ) {
-    drawWrappedText(context, textRenderer, text, x, y, color, shadow, viewWidth, 0, 0);
+    drawWrappedText(context, font, text, x, y, color, shadow, viewWidth, 0, 0);
   }
 
   public static void drawWrappedText(
       GuiGraphicsExtractor context,
-      Font textRenderer,
+      Font font,
       Component text,
       int x,
       int y,
@@ -234,7 +234,7 @@ public final class GuiUtil {
   ) {
     drawWrappedText(
         context,
-        textRenderer,
+        font,
         text,
         x,
         y,
@@ -249,7 +249,7 @@ public final class GuiUtil {
 
   public static void drawWrappedText(
       GuiGraphicsExtractor context,
-      Font textRenderer,
+      Font font,
       Component text,
       int x,
       int y,
@@ -260,47 +260,47 @@ public final class GuiUtil {
       int lineSpacing,
       Alignment alignment
   ) {
-    if (textRenderer.width(text) < viewWidth) {
-      drawText(context, textRenderer, text, x, y, color, shadow, viewWidth, alignment);
+    if (font.width(text) < viewWidth) {
+      drawText(context, font, text, x, y, color, shadow, viewWidth, alignment);
       return;
     }
 
-    List<FormattedCharSequence> lines = textRenderer.split(text, viewWidth);
+    List<FormattedCharSequence> lines = font.split(text, viewWidth);
     int cursorY = y;
     for (FormattedCharSequence line : lines.subList(0, Math.min(lines.size(), maxLines))) {
-      int lineWidth = textRenderer.width(line);
+      int lineWidth = font.width(line);
       int lineX = alignment.getPosInContainer(x, viewWidth, lineWidth);
-      drawText(context, textRenderer, line, lineX, cursorY, color, shadow, viewWidth, alignment);
-      cursorY += textRenderer.lineHeight + lineSpacing;
+      drawText(context, font, line, lineX, cursorY, color, shadow, viewWidth, alignment);
+      cursorY += font.lineHeight + lineSpacing;
     }
   }
 
   public static Dimensions measureWrappedText(
-      Font textRenderer,
+      Font font,
       Component text,
       int maxWidth,
       int maxLines,
       int lineSpacing
   ) {
     if (maxWidth <= 0) {
-      return Dimensions.of(textRenderer.width(text), textRenderer.lineHeight);
+      return Dimensions.of(font.width(text), font.lineHeight);
     }
 
-    List<FormattedCharSequence> lines = textRenderer.split(text, maxWidth);
+    List<FormattedCharSequence> lines = font.split(text, maxWidth);
     if (lines.size() <= 1) {
-      return Dimensions.of(textRenderer.width(text), textRenderer.lineHeight);
+      return Dimensions.of(font.width(text), font.lineHeight);
     }
 
     int lineCount = Math.min(lines.size(), maxLines);
     return Dimensions.of(
-        lines.stream().mapToInt(textRenderer::width).max().orElse(0),
-        lineCount * textRenderer.lineHeight + (lineCount - 1) * lineSpacing
+        lines.stream().mapToInt(font::width).max().orElse(0),
+        lineCount * font.lineHeight + (lineCount - 1) * lineSpacing
     );
   }
 
   public static void drawScrollingText(
       GuiGraphicsExtractor context,
-      Font textRenderer,
+      Font font,
       Component text,
       int x,
       int y,
@@ -309,9 +309,9 @@ public final class GuiUtil {
       int viewWidth,
       Alignment alignment
   ) {
-    int textWidth = textRenderer.width(text);
+    int textWidth = font.width(text);
     if (textWidth < viewWidth) {
-      drawText(context, textRenderer, text, x, y, color, shadow, viewWidth, alignment);
+      drawText(context, font, text, x, y, color, shadow, viewWidth, alignment);
       return;
     }
 
@@ -322,13 +322,13 @@ public final class GuiUtil {
     double c = Math.sin((Math.PI / 2) * Math.cos(2 * Math.PI * (t + alignment.floatValue()) / T)) / 2 + 0.5;
     double dx = c * X;
 
-    context.enableScissor(x, y - textRenderer.lineHeight, x + viewWidth, y + 2 * textRenderer.lineHeight);
-    drawText(context, textRenderer, text, x - (int) dx, y, color, shadow);
+    context.enableScissor(x, y - font.lineHeight, x + viewWidth, y + 2 * font.lineHeight);
+    drawText(context, font, text, x - (int) dx, y, color, shadow);
     context.disableScissor();
   }
 
-  public static int getLineYOffset(Font textRenderer, int index, int lineSpacing) {
-    return index * (textRenderer.lineHeight + lineSpacing);
+  public static int getLineYOffset(Font font, int index, int lineSpacing) {
+    return index * (font.lineHeight + lineSpacing);
   }
 
   public static void fill(GuiGraphicsExtractor context, IntRect rect, int color) {

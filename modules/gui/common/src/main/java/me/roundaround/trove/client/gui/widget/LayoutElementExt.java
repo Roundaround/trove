@@ -25,6 +25,13 @@ import net.minecraft.client.gui.layouts.LayoutElement;
  * the consumer's mod manifest. Until that lands, call sites must cast
  * explicitly ({@code ((LayoutElementExt) widget).getBounds()}); the runtime
  * mixin guarantees the cast succeeds for every {@code AbstractWidget}.
+ *
+ * <p>Coverage is widgets only. Vanilla {@code Layout} implementations
+ * (e.g. {@code LinearLayout}, {@code GridLayout}, {@code FrameLayout},
+ * {@code HeaderAndFooterLayout}) implement {@link LayoutElement} directly
+ * rather than extending {@code AbstractWidget}, so they do not pick up the
+ * helpers through this mixin. Trove's own {@code DrawableWidget} descendants
+ * do extend {@code AbstractWidget} and are covered.
  */
 @InjectedInterface
 public interface LayoutElementExt extends LayoutElement {

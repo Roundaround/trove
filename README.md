@@ -109,6 +109,7 @@ There is no `publishMod` workflow at the Trove level — Trove is a library, not
 ## See also
 
 - [`SPEC.md`](SPEC.md) — full design contract (modules, public APIs, consumption model, build & publication, predecessor migration).
+- [`MIGRATION.md`](MIGRATION.md) — step-by-step guide for consumer mods upgrading from legacy RoundaLib to Trove (Gradle plugin swap, library_id property, package rename, replaced events).
 - [`CLAUDE.md`](CLAUDE.md) — repo-local agent guidance.
 - [`../claude-workdir/TASKS.md`](../claude-workdir/TASKS.md) — workspace task list; Trove items under `TR-NNN`.
 - [`../allay/README.md`](../allay/README.md) — the Gradle plugin that builds Trove and bundles it into consumer mods.

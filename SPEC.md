@@ -856,9 +856,13 @@ or during implementation.
 4. **Sample mod / documentation.** A top-level consumer-facing README has
    shipped (see [`README.md`](README.md)). An example consumer project
    exists at [`../examplemod/`](../examplemod/), exercising every Trove
-   module on all three loaders. A migration guide from RoundaLib is
-   still out of scope and tracked separately in the workspace TASKS.md
-   under TR-008.
+   module on all three loaders. A RoundaLib → Trove migration guide has
+   shipped at [`MIGRATION.md`](MIGRATION.md) (TR-008, 2026-05-17),
+   covering the Gradle plugin swap, the `library_id` / `troveBundle`
+   consumption shape, the package rename, and the few API contracts
+   that genuinely changed (events, the removed
+   `RoundaLib implements ModInitializer` entrypoint, the retired
+   `BuiltinResourcePack` helper, classtweaker → accessor mixin).
 
 5. **API stability guarantees.** Trove's public API is loader-neutral by
    construction (§2.1), but whether the v1 release is itself ABI-stable across

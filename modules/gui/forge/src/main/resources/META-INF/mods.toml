@@ -10,6 +10,7 @@ modId = "trove-forge-gui"
 version = "5.0.0+26.1"
 displayName = "Trove (Forge) — gui"
 description = "GUI primitives for Trove (layouts, widgets, icons, screen scaffolding). Stripped at consumer bundle time per Allay SPEC §5.4 step 5."
+interfaceInjections = "META-INF/interface_injections.json"
 
 [[dependencies.trove-forge-gui]]
 modId = "forge"

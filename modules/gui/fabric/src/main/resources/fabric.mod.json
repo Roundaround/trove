@@ -15,5 +15,12 @@
   "depends": {
     "minecraft": "26.1.*",
     "fabricloader": ">=0.16.0"
+  },
+  "custom": {
+    "loom:injected_interfaces": {
+      "net/minecraft/client/gui/components/AbstractWidget": [
+        "me/roundaround/trove/client/gui/widget/LayoutElementExt"
+      ]
+    }
   }
 }

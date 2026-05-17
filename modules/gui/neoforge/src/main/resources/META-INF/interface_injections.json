@@ -1,0 +1,5 @@
+{
+  "net/minecraft/client/gui/components/AbstractWidget": [
+    "me/roundaround/trove/client/gui/widget/LayoutElementExt"
+  ]
+}

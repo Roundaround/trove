@@ -33,11 +33,10 @@ version = "${properties["mod_version"]}+${properties["minecraft_version"]}"
 // Lists must stay in sync with `settings.gradle.kts`.
 //
 // Loader scope (SPEC §1.1): Fabric, NeoForge, and Forge are all first-class
-// v1 targets. As TR-003 lands incrementally, modules move from
-// perLoaderModules to loaderNeutralModules; the final target is 3 per-loader
-// modules × 3 loaders (9) + 4 loader-neutral modules = 13 entries.
-private val perLoaderModules = listOf("core", "observables", "network", "gui", "config", "config-gui")
-private val loaderNeutralModules = listOf("common")
+// v1 targets. The BOM emits 13 entries — 3 per-loader modules × 3 loaders
+// (9) + 4 loader-neutral modules.
+private val perLoaderModules = listOf("core", "gui", "config-gui")
+private val loaderNeutralModules = listOf("common", "observables", "network", "config")
 private val troveLoaders = listOf("fabric", "neoforge", "forge")
 
 dependencies {

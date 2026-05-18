@@ -25,16 +25,14 @@ pluginManagement {
 rootProject.name = "trove"
 
 // Per-loader modules (TR-003): publish one JAR per Fabric / NeoForge / Forge.
-// `core`, `gui`, `config-gui` ship genuinely loader-specific content and stay
-// per-loader permanently. `observables`, `network`, `config` are also still
-// listed here but are scheduled to collapse to loader-neutral subprojects in
-// follow-on TR-003 commits (their bytecode is identical across loaders);
-// they move from this list to `loaderNeutralModules` below as the physical
-// directory restructure lands.
-val perLoaderModules = listOf("core", "observables", "network", "gui", "config", "config-gui")
+// `core` ships genuine per-loader bootstrap; `gui` ships per-loader mixin
+// configs + interface_injection sidecars; `config-gui` transitively depends
+// on `gui`.
+val perLoaderModules = listOf("core", "gui", "config-gui")
 
 // Loader-neutral modules (TR-003): publish one JAR each, no loader axis.
-val loaderNeutralModules = listOf("common")
+// Bytecode is identical across loaders AND deps don't pin a loader axis.
+val loaderNeutralModules = listOf("common", "observables", "network", "config")
 
 // Trove SPEC §1.1: Fabric, NeoForge, and Forge are all first-class v1 loader
 // targets. The root build.gradle.kts BOM-constraint loops must stay in sync

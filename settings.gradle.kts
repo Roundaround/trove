@@ -24,26 +24,40 @@ pluginManagement {
 
 rootProject.name = "trove"
 
-val modules = listOf("observables", "core", "network", "gui", "config", "config-gui")
+// Per-loader modules (TR-003): publish one JAR per Fabric / NeoForge / Forge.
+// `core`, `gui`, `config-gui` ship genuinely loader-specific content and stay
+// per-loader permanently. `observables`, `network`, `config` are also still
+// listed here but are scheduled to collapse to loader-neutral subprojects in
+// follow-on TR-003 commits (their bytecode is identical across loaders);
+// they move from this list to `loaderNeutralModules` below as the physical
+// directory restructure lands.
+val perLoaderModules = listOf("core", "observables", "network", "gui", "config", "config-gui")
+
+// Loader-neutral modules (TR-003): publish one JAR each, no loader axis.
+val loaderNeutralModules = listOf("common")
+
 // Trove SPEC §1.1: Fabric, NeoForge, and Forge are all first-class v1 loader
-// targets. The Forge axis subproject scaffolding landed in P5.1 / P5.2;
-// the root build.gradle.kts `troveLoaders` list must stay in sync with this
-// one (it drives the BOM constraint loop, currently emitting 18 entries).
+// targets. The root build.gradle.kts BOM-constraint loops must stay in sync
+// with these lists.
 val loaders = listOf("fabric", "neoforge", "forge")
 
-// Project paths match the published mod_id (= archivesName) per subproject
-// so Gradle's variant-aware module identifier (group:name:version) is
-// unique across the eighteen sibling subprojects. A nested path like
-// `:modules:{module}:{loader}` would give every loader subproject the leaf
-// name "fabric"/"neoforge"/"forge" — which collides as a module identifier
-// and makes `api(project(":..."))` resolve back to whichever sibling
-// Gradle registered first, surfacing as "circular dependency on
-// compileJava". Directory layout is unchanged (still
-// `modules/{module}/{loader}/`).
-modules.forEach { module ->
+// Project paths match the published mod_id (= archivesName) per subproject so
+// Gradle's variant-aware module identifier (group:name:version) is unique
+// across siblings. A nested path like `:modules:{module}:{loader}` would
+// give every loader subproject the leaf name "fabric"/"neoforge"/"forge" —
+// which collides as a module identifier and makes `api(project(":..."))`
+// resolve back to whichever sibling Gradle registered first, surfacing as
+// "circular dependency on compileJava". Directory layout for per-loader is
+// `modules/{module}/{loader}/`; for loader-neutral it's `modules/{module}/`.
+perLoaderModules.forEach { module ->
     loaders.forEach { loader ->
         val name = "trove-$loader-$module"
         include(":$name")
         project(":$name").projectDir = file("modules/$module/$loader")
     }
+}
+loaderNeutralModules.forEach { module ->
+    val name = "trove-$module"
+    include(":$name")
+    project(":$name").projectDir = file("modules/$module")
 }

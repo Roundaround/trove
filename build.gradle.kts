@@ -28,24 +28,27 @@ version = "${properties["mod_version"]}+${properties["minecraft_version"]}"
 //   "troveBundle"("me.roundaround:trove-network")
 // The BOM resolves each to the matching `{version}+{minecraft_version}`.
 //
-// All (loader × module) artifacts are listed unconditionally — the BOM
-// is loader-agnostic; per-loader resolution happens consumer-side via
-// Allay's `library.perLoader` dependency-substitution rule (Allay SPEC
-// §5.4 step 3 / §3.2 `library_id`).
+// Per-TR-003, the BOM constrains a mix of per-loader coords
+// (trove-{loader}-{module}) and loader-neutral coords (trove-{module}).
+// Lists must stay in sync with `settings.gradle.kts`.
 //
 // Loader scope (SPEC §1.1): Fabric, NeoForge, and Forge are all first-class
-// v1 targets. With the Forge axis landed (P5.1 / P5.2), the BOM emits 18
-// entries (6 modules × 3 loaders). The two lists in `settings.gradle.kts`
-// and here must stay in sync.
-private val troveModules = listOf("observables", "core", "network", "gui", "config", "config-gui")
+// v1 targets. As TR-003 lands incrementally, modules move from
+// perLoaderModules to loaderNeutralModules; the final target is 3 per-loader
+// modules × 3 loaders (9) + 4 loader-neutral modules = 13 entries.
+private val perLoaderModules = listOf("core", "observables", "network", "gui", "config", "config-gui")
+private val loaderNeutralModules = listOf("common")
 private val troveLoaders = listOf("fabric", "neoforge", "forge")
 
 dependencies {
     constraints {
-        troveModules.forEach { module ->
+        perLoaderModules.forEach { module ->
             troveLoaders.forEach { loader ->
                 api("me.roundaround:trove-$loader-$module:$version")
             }
+        }
+        loaderNeutralModules.forEach { module ->
+            api("me.roundaround:trove-$module:$version")
         }
     }
 }

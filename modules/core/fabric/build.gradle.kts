@@ -1,7 +1,10 @@
-// Trove SPEC §5.1: core holds loader-neutral abstractions
-// (PathAccessor, Env, ClientLifecycle, ScreenInput) plus per-loader bootstrap
-// glue. Fabric-side glue lives under me.roundaround.trove.fabric.* in this
-// subproject — never on the public API surface (SPEC §2.1).
+// Trove SPEC §5.1: core is the per-loader bootstrap module — Fabric
+// entrypoint, mixin classes, FabricPathAccessor implementation. The
+// loader-neutral abstractions core used to host (PathAccessor interface,
+// Env, ClientLifecycle, ScreenInput, Subscription, Trove logger holder,
+// LoggerOutputStream, BundleInfo stub) moved to :trove-common under TR-003;
+// this subproject now api()-depends on common for the interfaces it
+// bootstraps.
 
 plugins {
     id("me.roundaround.allay")
@@ -11,5 +14,6 @@ allay {
     configureForLibrary()
 }
 
-sourceSets.main.get().java.srcDir(layout.projectDirectory.dir("../common/src/main/java"))
-sourceSets.main.get().resources.srcDir(layout.projectDirectory.dir("../common/src/main/resources"))
+dependencies {
+    api(project(":trove-common"))
+}

@@ -17,6 +17,6 @@ sourceSets.main.get().resources.srcDir(layout.projectDirectory.dir("../common/sr
 
 dependencies {
     api(project(":trove-config"))
-    api(project(":trove-neoforge-gui"))
+    api(project(":trove-gui"))
     api(project(":trove-observables"))
 }

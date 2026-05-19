@@ -28,15 +28,16 @@ version = "${properties["mod_version"]}+${properties["minecraft_version"]}"
 //   "troveBundle"("me.roundaround:trove-network")
 // The BOM resolves each to the matching `{version}+{minecraft_version}`.
 //
-// Per-TR-003, the BOM constrains a mix of per-loader coords
+// Per-TR-003 + TR-017, the BOM constrains a mix of per-loader coords
 // (trove-{loader}-{module}) and loader-neutral coords (trove-{module}).
 // Lists must stay in sync with `settings.gradle.kts`.
 //
 // Loader scope (SPEC §1.1): Fabric, NeoForge, and Forge are all first-class
-// v1 targets. The BOM emits 13 entries — 3 per-loader modules × 3 loaders
-// (9) + 4 loader-neutral modules.
-private val perLoaderModules = listOf("core", "gui", "config-gui")
-private val loaderNeutralModules = listOf("common", "observables", "network", "config")
+// v1 targets. After TR-017 the BOM emits 11 entries — 2 per-loader modules ×
+// 3 loaders (6) + 5 loader-neutral modules. The list will shrink further as
+// config-gui's physical move from common/→src/ lands (next commit).
+private val perLoaderModules = listOf("core", "config-gui")
+private val loaderNeutralModules = listOf("common", "observables", "network", "config", "gui")
 private val troveLoaders = listOf("fabric", "neoforge", "forge")
 
 dependencies {

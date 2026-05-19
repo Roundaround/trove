@@ -48,10 +48,10 @@ to the consumer-facing surface.
 - **Module granularity.** Seven modules — the loader-neutral `common`
   (TR-003), plus the original six (`core`, `observables`, `config`,
   `config-gui`, `gui`, `network`) — published independently so a consumer
-  mod pulls only the modules it actually uses. Modules that have no
-  loader-specific code AND no transitive dep on a per-loader Trove module
-  publish as a single loader-neutral JAR; the rest publish as one JAR per
-  Fabric / NeoForge / Forge (§3).
+  mod pulls only the modules it actually uses. After TR-017 only `core`
+  publishes as per-loader JARs (its bootstrap content IS the
+  loader-specific surface); the other six are loader-neutral (single JAR
+  each). See §3 for the publication coord shape.
 - **Configuration-cache compatible.** Inherited from Allay; Trove's build
   contributes no configuration-time I/O.
 
@@ -153,11 +153,12 @@ trove/
       src/main/java/…            # Env, Trove, LoggerOutputStream, PathAccessor interface,
                                  #   event interfaces, BundleInfo stub
       src/main/resources/…
-    {loader-neutral-module}/     # observables, network, config
+    {loader-neutral-module}/     # observables, network, config, gui, config-gui
       build.gradle.kts           # applies me.roundaround.allay, configureForLoaderNeutralLibrary()
       src/main/java/…            # the module's source — no fabric/neoforge/forge subdirs
-      src/main/resources/…
-    {per-loader-module}/         # core, gui, config-gui
+      src/main/resources/…       # gui ships trove-gui.mixins.json at the JAR root;
+                                 #   no per-loader manifests / interface_injection sidecars
+    core/                        # the one remaining per-loader module after TR-017
       common/                    # per-module loader-agnostic source merged into each loader
         src/main/java/…
         src/main/resources/…
@@ -184,17 +185,19 @@ Two scales of "common" coexist intentionally:
   Gradle subproject (`:trove-common`) publishing a single JAR. Contents are
   the cross-cutting surface every other module references but no loader binds
   to (interfaces, enums, utility helpers, stub generated-code contracts).
-- **`modules/{per-loader-module}/common/`** is a per-module source directory
-  whose Java + resources are wired into each loader subproject via
-  `sourceSets.main.java.srcDir(…)`. It is **not** itself a Gradle project.
+- **`modules/core/common/`** (after TR-017 the only remaining instance of this
+  pattern) is a per-module source directory whose Java + resources are wired
+  into each loader subproject via `sourceSets.main.java.srcDir(…)`. It is
+  **not** itself a Gradle project.
 
 The two share a word but operate at different scales — the workspace `common`
 is a published artifact; the per-module `common` is a source-merge convention.
 
-The seven subprojects after the TR-003 refactor are:
+The seven subprojects after TR-003 + TR-017 are:
 
-- **Loader-neutral (one JAR each):** `common`, `observables`, `network`, `config`.
-- **Per-loader (three JARs each):** `core`, `gui`, `config-gui`.
+- **Loader-neutral (one JAR each):** `common`, `observables`, `network`,
+  `config`, `gui`, `config-gui`.
+- **Per-loader (three JARs each):** `core` only.
 
 ### 3.2. Why a workspace-wide `common` artifact (and not per-module common JARs)
 
@@ -211,15 +214,21 @@ The TR-003 audit (see workspace TASKS.md history) considered three shapes:
    loader subprojects can collapse** (chosen). One `trove-common` JAR holds
    the cross-cutting loader-neutral surface (`Env`, `Trove`, `PathAccessor`
    interface, event interfaces, `LoggerOutputStream`, `BundleInfo` stub).
-   Modules that have NO loader-specific code AND no transitive dep on a
-   per-loader Trove module flatten to a single JAR each. Modules with
-   genuinely per-loader content (`core` bootstrap, `gui` mixins + sidecars,
-   `config-gui` transitively) stay per-loader.
+   Every module that has no loader-specific code collapses to a single JAR
+   regardless of its mixin / interface-injection footprint — TR-017 made
+   Allay discover mixin configs by JAR-root glob when there's no loader
+   manifest, and AL-018's bytecode scanner reads `@InjectedInterface`
+   annotations directly from the published classes, so neither pipeline
+   requires per-loader sidecars. Only `core` stays per-loader because its
+   content IS the loader-specific bootstrap (entrypoints, mixins,
+   `PathAccessor` implementations, event bridges).
 
 The chosen shape requires Allay-side support for a loader-neutral library
 mode — see Allay SPEC §4.5 (`configureForLoaderNeutralLibrary()`). Library
 mode otherwise still applies: `populateModResources` / `Constants` gen /
-shading all disabled, hand-authored mixin configs where present.
+shading all disabled, hand-authored mixin configs where present (shipped at
+the JAR root in loader-neutral mode, in `src/main/resources/` in per-loader
+mode).
 
 ### 3.3. Publication coordinates
 
@@ -235,6 +244,8 @@ For example:
 - `me.roundaround:trove-observables:5.0.0+26.1`
 - `me.roundaround:trove-network:5.0.0+26.1`
 - `me.roundaround:trove-config:5.0.0+26.1`
+- `me.roundaround:trove-gui:5.0.0+26.1`
+- `me.roundaround:trove-config-gui:5.0.0+26.1`
 
 Per-loader modules publish as:
 
@@ -242,17 +253,17 @@ Per-loader modules publish as:
 me.roundaround:trove-{loader}-{module}:{mod_version}+{minecraft_version}
 ```
 
-For example:
+After TR-017 the only per-loader module is `core`:
 
 - `me.roundaround:trove-fabric-core:5.0.0+26.1`
-- `me.roundaround:trove-neoforge-config-gui:5.0.0+26.1`
-- `me.roundaround:trove-forge-gui:5.0.0+26.1`
+- `me.roundaround:trove-neoforge-core:5.0.0+26.1`
+- `me.roundaround:trove-forge-core:5.0.0+26.1`
 
 The `mod_version` and `minecraft_version` segments come from
 `gradle.properties` per Allay's full-version composition rule (Allay SPEC §5.1).
 
-After the TR-003 refactor the publication graph carries **13 JARs** (4
-loader-neutral modules + 3 per-loader modules × 3 loaders = 13). In addition
+After TR-003 + TR-017 the publication graph carries **9 JARs** (6
+loader-neutral modules + 1 per-loader module × 3 loaders = 9). In addition
 to those, each release publishes a **Bill of Materials** artifact:
 
 ```
@@ -269,16 +280,16 @@ the Trove root build and published alongside the module artifacts.
 
 ### 3.4. Inter-module dependencies
 
-The dependency graph after the TR-003 refactor:
+The dependency graph after the TR-003 + TR-017 refactor:
 
 ```
 common       → (no Trove deps)
 observables  → (no Trove deps)
 network      → (no Trove deps)
-core         → common
-gui          → common
-config       → common, observables
-config-gui   → common, config, gui, observables
+core         → common                                  (per-loader)
+gui          → common                                  (loader-neutral)
+config       → common, observables                     (loader-neutral)
+config-gui   → common, config, gui, observables        (loader-neutral)
 ```
 
 `common` replaces the role `core` used to play as the "everyone-depends-on-me"
@@ -286,10 +297,19 @@ substrate. The cross-cutting loader-neutral surface (interfaces, enums,
 utility helpers) moved out of `core/common/` into the new `:trove-common`
 subproject; `core` retains only its per-loader bootstrap (entrypoints, mixin
 classes, `PathAccessor` implementations, event bridges) and now depends on
-`:trove-common` for the surface it bootstraps. `config` and `gui` reach for
-`:trove-common` directly without dragging in `core`'s per-loader bootstrap —
-that's what makes them eligible for loader-neutral publication where their
-own content allows.
+`:trove-common` for the surface it bootstraps. `config`, `gui`, and
+`config-gui` reach for `:trove-common` directly without dragging in `core`'s
+per-loader bootstrap — that's what lets all three publish as loader-neutral
+artifacts.
+
+`core` is the one transitive dep edge that does NOT flow through Trove's POMs
+into the consumer's resolution closure. The runtime bootstrap (installing
+`PathAccessor.get()` / `Env.current()` / event dispatch) only meaningfully
+happens when `core` is included in the consumer's `libBundle`, so the consumer
+declares `me.roundaround:trove-{loader}-core` explicitly alongside whichever
+loader-neutral facets they want bundled. Without `core`,
+`PathAccessor.get()` / `Env.current()` calls would throw
+`IllegalStateException` at runtime.
 
 This graph lives in **the published POMs**, not in any consumer-side data
 structure. Two scope rules are load-bearing for the binary-bundling contract
@@ -343,13 +363,13 @@ loader, and Allay resolves Trove's matching per-loader artifacts for the
 modules that publish per-loader. Mixing `trove-fabric-*`, `trove-neoforge-*`,
 and `trove-forge-*` in the same build is unsupported and should fail loudly.
 
-Loader-neutral modules (`common`, `observables`, `network`, `config`) are
-spelled once per consumer build without a loader axis — the single artifact
-is consumable from any of the three loaders. They are still subject to the
-single-loader-per-build rule transitively: a consumer build that pulls
-`trove-config` (loader-neutral) AND `trove-config-gui` (per-loader) for two
-different loaders is still broken, because `config-gui`'s loader axis pins
-the build to one loader.
+Loader-neutral modules (`common`, `observables`, `network`, `config`, `gui`,
+`config-gui`) are spelled once per consumer build without a loader axis —
+the single artifact is consumable from any of the three loaders. After
+TR-017 only `core` has a loader axis to pin a per-build choice against; any
+consumer build mixing `trove-fabric-core` AND `trove-neoforge-core` AND
+`trove-forge-core` is broken regardless of which loader-neutral modules
+are alongside.
 
 ---
 
@@ -655,7 +675,7 @@ directly — its dep edge points at `common`.
 
 **Dependencies:** `common`, `observables`.
 
-### 5.4. `gui` (per-loader)
+### 5.4. `gui` (loader-neutral)
 
 **Purpose:** GUI primitives: layout containers, widget building blocks,
 icon/texture sprites, drawable widget bases, screen scaffolding.
@@ -713,20 +733,28 @@ accessor mixin lives in `me.roundaround.trove.{loader}.mixin.*` (or in
 **Dependencies:** `common`. `gui` does not depend on `core`/`observables`
 — it reaches for `common`'s loader-neutral interfaces directly.
 
-**Why per-loader despite bytecode-identical Java:** `gui` ships per-loader
-`mixins.json` files and per-loader `META-INF/interface_injections.json`
-sidecars (NeoForge + Forge) / `loom:injected_interfaces` inline entries
-(Fabric) for the `LayoutElementExt` injection. AL-018's bytecode scanner
-reads `@InjectedInterface` annotations from the library JAR's classes to
-derive injection metadata, so in principle the sidecars are redundant —
-but the mixin-config registration path still goes through the per-loader
-manifest (`mixins` array in `fabric.mod.json`, `[[mixins]]` blocks in the
-TOMLs), and Allay's library-mixin extractor finds the config by following
-that manifest entry. A loader-neutral `gui` would need either a manifest-free
-mixin-discovery path or a multi-manifest "all three loaders" JAR — both
-non-trivial. TR-NNN-FUTURE if a consumer pushes for the collapse.
+**TR-017 collapse:** `gui` publishes a single loader-neutral JAR despite
+shipping an accessor-mixin pair (`AbstractWidgetMixin`,
+`GuiGraphicsExtractorAccessor`) and an injected interface
+(`LayoutElementExt`). Two Allay-side pieces make that work:
 
-### 5.5. `config-gui` (per-loader)
+1. **Manifest-free mixin discovery** (LibraryMixinExtractor TR-017 path).
+   `gui` ships `trove-gui.mixins.json` at the JAR root with no loader
+   manifest pointing at it. At consumer build time Allay's
+   `LibraryMixinExtractor` globs `*.mixins.json` at the JAR root,
+   rewrites the `package` field per the consumer's relocation, and adds
+   the renamed file to the consumer's loader manifest. The mixin config
+   itself is SpongePowered Mixin JSON, which is loader-agnostic — same
+   format Fabric / NeoForge / Forge all consume.
+2. **Bytecode-derived interface injections** (AL-018). The
+   `@InjectedInterface` annotation on `LayoutElementExt` lives on the
+   published JAR's class bytecode. AL-018's scanner reads it directly
+   and writes the loader-appropriate sidecar
+   (`loom:injected_interfaces` inline in `fabric.mod.json`,
+   `META-INF/interface_injections.json` for NeoForge / Forge) at the
+   consumer's build. The library JAR ships no sidecar of its own.
+
+### 5.5. `config-gui` (loader-neutral)
 
 **Purpose:** Editor screens and widgets for displaying and mutating
 `ModConfig` instances at runtime.
@@ -739,10 +767,12 @@ non-trivial. TR-NNN-FUTURE if a consumer pushes for the collapse.
   `FloatSliderControl`, `ToggleControl`, `EnumCycleControl`, `SubScreenControl`,
   `TextControl`), and the list-widget host `ConfigListWidget`.
 
-**Loader-side concerns:** none of its own. All loader subprojects compile
-bytecode-identical content; `config-gui` is per-loader only because it
-transitively depends on `gui` (per-loader). If `gui` ever collapses to
-loader-neutral, `config-gui` collapses with it.
+**Loader-side concerns:** none. `config-gui` is purely consumer-facing
+widget code on top of `config` + `gui`'s primitives; no mixins, no
+`@InjectedInterface` annotations, no loader manifest. After TR-017's
+`gui` collapse, `config-gui` collapses with it — its only per-loader
+edge was the transitive dep on `gui`. Publishes a single loader-neutral
+JAR.
 
 **Dependencies:** `common`, `config`, `gui`, `observables`.
 
@@ -961,12 +991,13 @@ library, not a hosted mod, so Modrinth/CurseForge publishing (Allay SPEC
 Maven publishing follows Allay SPEC §5.8 verbatim. When `selfHostedMavenUser`
 and `selfHostedMavenPass` are set, every subproject's
 `publishMavenPublicationToRoundaroundMavenRepository` task is configured. A
-repo-level convenience task `publishAll` aggregates all **fourteen**
-publications after the TR-003 refactor: the **four loader-neutral JARs**
-(`trove-common`, `trove-observables`, `trove-network`, `trove-config`), the
-**nine per-loader JARs** (`trove-{fabric,neoforge,forge}-{core,gui,config-gui}`),
-plus the `me.roundaround:trove-bom` POM-only artifact (§3.3) that pins every
-module's version for consumer-side `troveBundle` resolution. The BOM is
+repo-level convenience task `publishAll` aggregates all **ten** publications
+after TR-003 + TR-017: the **six loader-neutral JARs**
+(`trove-common`, `trove-observables`, `trove-network`, `trove-config`,
+`trove-gui`, `trove-config-gui`), the **three per-loader JARs**
+(`trove-fabric-core`, `trove-neoforge-core`, `trove-forge-core`), plus
+the `me.roundaround:trove-bom` POM-only artifact (§3.3) that pins every
+module's version for consumer-side `libBundle` resolution. The BOM is
 generated by a root-level Gradle task (no module subproject owns it — it
 references all of them) and is published alongside the rest.
 
@@ -1084,10 +1115,11 @@ A reasonable order for the rewrite, end-to-end:
 Each step is a discrete, committable unit. None of them is "rewrite all six
 modules at once." All seven steps are complete in the v5.0.0-candidate
 state: all six original modules ship on Fabric, NeoForge, and Forge, end-to-end
-validated through [`../examplemod/`](../examplemod/). The TR-003 refactor
-adds a seventh subproject (the loader-neutral `common` module) and collapses
-three of the original modules (`observables`, `network`, `config`) to single
-loader-neutral artifacts, dropping the publication count from eighteen
-`(module, loader)` JARs + BOM to **thirteen JARs + BOM** (see §3.3 / §7.1).
+validated through [`../examplemod/`](../examplemod/). TR-003 + TR-017
+together added a seventh subproject (the loader-neutral `common` module) and
+collapsed five of the original six (`observables`, `network`, `config`,
+`gui`, `config-gui`) to single loader-neutral artifacts. Only `core` retains
+its per-loader axis. Final publication count: **9 JARs + BOM** down from
+eighteen `(module, loader)` JARs + BOM pre-refactor (see §3.3 / §7.1).
 Outstanding polish + carryover items live in the workspace
 [`TASKS.md`](../claude-workdir/TASKS.md) under `TR-NNN`.

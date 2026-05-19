@@ -25,20 +25,14 @@ pluginManagement {
 rootProject.name = "trove"
 
 // Per-loader modules (TR-003): publish one JAR per Fabric / NeoForge / Forge.
-// `core` ships genuine per-loader bootstrap (entrypoints, PathAccessor impls,
-// event bridges). `config-gui` is still per-loader after TR-017 because the
-// physical move from common/ → src/ + dep rewires haven't landed yet for it;
-// once they do (next commit in this series) the list shrinks to just `core`.
-val perLoaderModules = listOf("core", "config-gui")
+// After TR-017 only `core` stays per-loader — its bootstrap (entrypoints,
+// PathAccessor impls, event bridges) IS the per-loader content. Everything
+// else is loader-neutral.
+val perLoaderModules = listOf("core")
 
 // Loader-neutral modules (TR-003 + TR-017): publish one JAR each, no loader
 // axis. Bytecode is identical across loaders AND deps don't pin a loader axis.
-// `gui` joins TR-017 because Allay gained a manifest-free mixin-discovery
-// path (allay@b05a018) — its mixin configs ship at the JAR root and Allay's
-// LibraryMixinExtractor globs them without needing a loader manifest;
-// @InjectedInterface bytecode annotations replace the per-loader
-// interface_injections.json sidecars.
-val loaderNeutralModules = listOf("common", "observables", "network", "config", "gui")
+val loaderNeutralModules = listOf("common", "observables", "network", "config", "gui", "config-gui")
 
 // Trove SPEC §1.1: Fabric, NeoForge, and Forge are all first-class v1 loader
 // targets. The root build.gradle.kts BOM-constraint loops must stay in sync

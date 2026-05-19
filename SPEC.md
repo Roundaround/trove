@@ -695,7 +695,10 @@ icon/texture sprites, drawable widget bases, screen scaffolding.
   `SpriteWidget`, `ImageButtonWidget`, `LoadingButtonWidget`,
   `VersionStamp`. Plus `widget.drawable.*`: `HorizontalLineWidget`,
   `LabelWidget`, `DrawableWidget`, `FrameWidget`, `CrosshairWidget`.
-- `client.gui.screen.*` — `BaseScreen`, `ScreenParent`.
+- `client.gui.scaffold.*` — `BaseScreen`, `ScreenParent`. Distinct package
+  from `config-gui`'s `client.gui.screen.*` so the two modules don't
+  split-export the same package; Forge's JPMS module-resolution layer rejects
+  split packages across automatic modules at launch.
 - `client.gui.icon.*` — `Icon`, `BuiltinIcon` (the suite of bundled
   `assets/trove/textures/gui/sprites/icon/trove/*.png` icons), `CustomIcon`.
 - `client.gui.texture.*` — `SpriteContents` factories for runtime-built

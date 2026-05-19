@@ -1,4 +1,4 @@
-package me.roundaround.trove.client.gui.screen;
+package me.roundaround.trove.client.gui.scaffold;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;

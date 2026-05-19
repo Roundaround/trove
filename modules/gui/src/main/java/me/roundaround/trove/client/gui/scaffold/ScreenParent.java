@@ -1,4 +1,4 @@
-package me.roundaround.trove.client.gui.screen;
+package me.roundaround.trove.client.gui.scaffold;
 
 import java.util.function.Supplier;
 import net.minecraft.client.gui.screens.Screen;

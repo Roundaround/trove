@@ -17,7 +17,7 @@ import net.neoforged.neoforge.common.NeoForge;
 // neoforge.mods.toml. The constructor runs at mod load; it bootstraps the
 // loader-neutral abstractions (Env, PathAccessor) and wires NeoForge events
 // into Trove's ClientLifecycle / ScreenInput dispatchers.
-@Mod("trove-neoforge-core")
+@Mod("trove_neoforge_core")
 public final class TroveNeoForgeMod {
     public TroveNeoForgeMod(IEventBus modBus, ModContainer container) {
         Env.bootstrap(FMLEnvironment.getDist() == Dist.CLIENT ? Env.CLIENT : Env.SERVER);

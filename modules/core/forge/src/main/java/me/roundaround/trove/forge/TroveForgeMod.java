@@ -19,7 +19,7 @@ import net.minecraftforge.fml.loading.FMLEnvironment;
 // Constructor shape per FMLModContainer.constructMod (Forge 26.1-62.0.9):
 // either no-args or (FMLJavaModLoadingContext). We take the context so we
 // can resolve the mod's BusGroup for FMLClientSetupEvent.
-@Mod("trove-forge-core")
+@Mod("trove_forge_core")
 public final class TroveForgeMod {
     public TroveForgeMod(FMLJavaModLoadingContext context) {
         Env.bootstrap(FMLEnvironment.dist == Dist.CLIENT ? Env.CLIENT : Env.SERVER);

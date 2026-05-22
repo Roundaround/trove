@@ -6,22 +6,26 @@ import me.roundaround.trove.forge.event.ForgeEventBridge;
 import me.roundaround.trove.forge.util.ForgePathAccessor;
 import me.roundaround.trove.util.PathAccessor;
 import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.fml.loading.FMLEnvironment;
 
-// Trove SPEC §5.1: Forge-side core bootstrap. Discovered by FML via
-// META-INF/mods.toml. The constructor runs at mod load; it bootstraps the
-// loader-neutral abstractions (Env, PathAccessor) and wires Forge events
-// into Trove's ClientLifecycle / ScreenInput dispatchers.
+// Trove SPEC §5.1: Forge-side core bootstrap. Previously self-registered
+// via @Mod("trove_forge_core") + a sidecar mods.toml, which made the
+// library show up as its own loaded mod in the consumer's runtime. The
+// library is now a pure (non-@Mod) bootstrap utility: each consumer mod's
+// own @Mod constructor calls bootstrap(context), and the bundled trove
+// core JAR ships without a mods.toml so FML's classpath scan no longer
+// treats it as a separately loaded mod.
 //
-// Constructor shape per FMLModContainer.constructMod (Forge 26.1-62.0.9):
-// either no-args or (FMLJavaModLoadingContext). We take the context so we
-// can resolve the mod's BusGroup for FMLClientSetupEvent.
-@Mod("trove_forge_core")
-public final class TroveForgeMod {
-    public TroveForgeMod(FMLJavaModLoadingContext context) {
+// Idempotent — Env.bootstrap / PathAccessor.bootstrap just overwrite the
+// static singletons, so multiple consumer mods bundling the same Trove
+// version each call this safely on their own bus group.
+public final class TroveForge {
+    private TroveForge() {
+    }
+
+    public static void bootstrap(FMLJavaModLoadingContext context) {
         Env.bootstrap(FMLEnvironment.dist == Dist.CLIENT ? Env.CLIENT : Env.SERVER);
 
         ForgePathAccessor pathAccessor = new ForgePathAccessor();

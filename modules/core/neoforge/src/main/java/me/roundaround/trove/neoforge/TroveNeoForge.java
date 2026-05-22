@@ -8,18 +8,26 @@ import me.roundaround.trove.util.PathAccessor;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
-import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.common.NeoForge;
 
-// Trove SPEC §5.1: NeoForge-side core bootstrap. Discovered by FML via
-// neoforge.mods.toml. The constructor runs at mod load; it bootstraps the
-// loader-neutral abstractions (Env, PathAccessor) and wires NeoForge events
-// into Trove's ClientLifecycle / ScreenInput dispatchers.
-@Mod("trove_neoforge_core")
-public final class TroveNeoForgeMod {
-    public TroveNeoForgeMod(IEventBus modBus, ModContainer container) {
+// Trove SPEC §5.1: NeoForge-side core bootstrap. Previously self-registered
+// via @Mod("trove_neoforge_core") + a sidecar neoforge.mods.toml, which made
+// the library show up as its own loaded mod in the consumer's runtime. The
+// library is now a pure (non-@Mod) bootstrap utility: each consumer mod's
+// own @Mod constructor calls bootstrap(modBus, container), and the bundled
+// trove core JAR ships without a neoforge.mods.toml so FML's classpath scan
+// no longer treats it as a separately loaded mod.
+//
+// Idempotent — Env.bootstrap / PathAccessor.bootstrap just overwrite the
+// static singletons, so multiple consumer mods bundling the same Trove
+// version each call this safely on their own event bus.
+public final class TroveNeoForge {
+    private TroveNeoForge() {
+    }
+
+    public static void bootstrap(IEventBus modBus, ModContainer container) {
         Env.bootstrap(FMLEnvironment.getDist() == Dist.CLIENT ? Env.CLIENT : Env.SERVER);
 
         NeoForgePathAccessor pathAccessor = new NeoForgePathAccessor();

@@ -34,7 +34,10 @@ to the consumer-facing surface.
   in `configureForLibrary()` mode. Trove inherits Allay's game-artifact
   resolution, run-config generation, annotation-driven manifest emission,
   configuration-cache discipline, and Maven-publish wiring. Trove introduces
-  no upstream toolchain plugin of its own and no Fabric Loom dependency.
+  no upstream toolchain plugin of its own and no Fabric Loom dependency
+  (per Allay SPEC §1.1 — the rule is about plugin dependencies, not about
+  reproducing the functionality those plugins provide; Allay reproduces it
+  internally for every loader Trove targets).
 - **Binary-JAR consumption only.** Downstream mods depend on Trove via
   Maven coordinates and pull the compiled artifact at build time. Trove never
   publishes a source-shaded or jar-in-jar bundle that requires extracting the

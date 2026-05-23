@@ -14,17 +14,28 @@ import net.minecraft.client.gui.layouts.LayoutElement;
  * position, or size as a single object; the vanilla surface only exposes
  * the four scalars.
  *
- * <p>Injected onto every {@link net.minecraft.client.gui.components.AbstractWidget}
- * subclass at runtime via {@code AbstractWidgetMixin}: any vanilla button,
- * edit box, slider, plus every Trove widget that descends from
+ * <p>Injected onto {@link net.minecraft.client.gui.components.AbstractWidget}
+ * via this interface's {@link me.roundaround.allay.api.InjectedInterface}
+ * annotation. Allay's AL-018 library-JAR corpus scan reads the annotation
+ * from the published bytecode and writes the loader-appropriate sidecar
+ * into the consumer's manifest at bundle time
+ * ({@code custom.loom:injected_interfaces} inside {@code fabric.mod.json}
+ * for Fabric, {@code META-INF/interface_injections.json} for NeoForge /
+ * Forge). Each loader's runtime then grafts {@code LayoutElementExt} onto
+ * {@code AbstractWidget}'s implements list at class load, so any vanilla
+ * button, edit box, slider, plus every Trove widget that descends from
  * {@code DrawableWidget}, transparently gains the three helpers.
  *
- * <p>At compile time the consumer's compiler does not know
- * {@code AbstractWidget implements LayoutElementExt} until Allay's library-
- * JAR corpus scan (AL-018) folds Trove's interface-injection metadata into
- * the consumer's mod manifest. Until that lands, call sites must cast
- * explicitly ({@code ((LayoutElementExt) widget).getBounds()}); the runtime
- * mixin guarantees the cast succeeds for every {@code AbstractWidget}.
+ * <p>The pre-AL-018 design carried a redundant SpongePowered Mixin
+ * (`AbstractWidgetMixin implements LayoutElementExt`) alongside this
+ * annotation as a runtime-injection vehicle. NeoForge's class loader
+ * tripped on the resulting double injection with
+ * {@code IncompatibleClassChangeError: Conflicting default methods:
+ * LayoutElement.setPosition} once classloading reached the loading screen
+ * (Fabric silently de-duped, masking the issue). The mixin was retired in
+ * favour of the @InjectedInterface-only path — both injection mechanisms
+ * targeted the same outcome, and the manifest-side one is what every
+ * loader's classloader natively understands.
  *
  * <p>Coverage is widgets only. Vanilla {@code Layout} implementations
  * (e.g. {@code LinearLayout}, {@code GridLayout}, {@code FrameLayout},

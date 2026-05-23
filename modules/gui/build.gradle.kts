@@ -1,9 +1,14 @@
 // Trove SPEC §3.1 / §4.1 / §5.4: loader-neutral gui module (TR-017,
 // follow-on to TR-003). All bytecode references only net.minecraft.client.*
 // + Mojang Brigadier + our own loader-neutral common surface; the mixin
-// classes themselves (AbstractWidgetMixin, GuiGraphicsExtractorAccessor)
-// target Mojang classes that are uniform across all three loaders in
-// MC 26.1+.
+// class (GuiGraphicsExtractorAccessor) targets Mojang classes that are
+// uniform across all three loaders in MC 26.1+. The historical
+// AbstractWidgetMixin pair was retired post-AL-041 — it doubled-up the
+// LayoutElementExt interface injection alongside @InjectedInterface and
+// tripped NeoForge's classloader with a conflicting-default-methods error
+// at the loading screen. The @InjectedInterface annotation is the sole
+// vehicle for that injection now; LibraryMixinExtractor + AL-018 sidecar
+// emission do the rest at consumer bundle time.
 //
 // Mixin config registration in loader-neutral mode: the JAR ships
 // `trove-gui.mixins.json` at the root with no per-loader manifest to

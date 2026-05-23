@@ -737,9 +737,9 @@ accessor mixin lives in `me.roundaround.trove.{loader}.mixin.*` (or in
 — it reaches for `common`'s loader-neutral interfaces directly.
 
 **TR-017 collapse:** `gui` publishes a single loader-neutral JAR despite
-shipping an accessor-mixin pair (`AbstractWidgetMixin`,
-`GuiGraphicsExtractorAccessor`) and an injected interface
-(`LayoutElementExt`). Two Allay-side pieces make that work:
+shipping an accessor mixin (`GuiGraphicsExtractorAccessor`) and an
+injected interface (`LayoutElementExt`). Two Allay-side pieces make that
+work:
 
 1. **Manifest-free mixin discovery** (LibraryMixinExtractor TR-017 path).
    `gui` ships `trove-gui.mixins.json` at the JAR root with no loader
@@ -756,6 +756,20 @@ shipping an accessor-mixin pair (`AbstractWidgetMixin`,
    (`loom:injected_interfaces` inline in `fabric.mod.json`,
    `META-INF/interface_injections.json` for NeoForge / Forge) at the
    consumer's build. The library JAR ships no sidecar of its own.
+
+**AL-041 retirement:** the pre-AL-018 design also carried a redundant
+`AbstractWidgetMixin implements LayoutElementExt` mixin that injected the
+same interface via SpongePowered Mixin. Both injection paths fired
+together at consumer runtime — Fabric's loader silently de-duped, but
+NeoForge's classloader interpreted the duplicate injection as a
+diamond-default-method conflict and crashed with
+`IncompatibleClassChangeError: Conflicting default methods:
+LayoutElement.setPosition` once classloading reached the loading screen.
+The mixin was deleted (`AbstractWidgetMixin.java` plus its
+`trove-gui.mixins.json` entry) — `@InjectedInterface` plus AL-018's
+sidecar emission is the sole injection mechanism now. The single
+remaining mixin class is `GuiGraphicsExtractorAccessor` (pure accessor,
+no interface-injection content).
 
 ### 5.5. `config-gui` (loader-neutral)
 

@@ -220,7 +220,7 @@ The TR-003 audit (see workspace TASKS.md history) considered three shapes:
    Every module that has no loader-specific code collapses to a single JAR
    regardless of its mixin / interface-injection footprint — TR-017 made
    Allay discover mixin configs by JAR-root glob when there's no loader
-   manifest, and AL-018's bytecode scanner reads `@InjectedInterface`
+   manifest, and the bytecode scanner's bytecode scanner reads `@InjectedInterface`
    annotations directly from the published classes, so neither pipeline
    requires per-loader sidecars. Only `core` stays per-loader because its
    content IS the loader-specific bootstrap (entrypoints, mixins,
@@ -355,7 +355,7 @@ Consumer-side artifact selection is by explicit per-loader spelling: per-loader
 Trove coords are spelled with the matching loader segment in each loader
 subproject's `build.gradle.kts`; loader-neutral Trove coords are spelled once
 without a loader segment. There is no DSL flag or substitution rule that
-synthesizes the loader segment — AL-002 retired that path.
+synthesizes the loader segment —the legacy DSL was retired that path.
 
 ### 3.5. Single-loader-per-build invariant
 
@@ -752,15 +752,15 @@ work:
    the renamed file to the consumer's loader manifest. The mixin config
    itself is SpongePowered Mixin JSON, which is loader-agnostic — same
    format Fabric / NeoForge / Forge all consume.
-2. **Bytecode-derived interface injections** (AL-018). The
+2. **Bytecode-derived interface injections** The
    `@InjectedInterface` annotation on `LayoutElementExt` lives on the
-   published JAR's class bytecode. AL-018's scanner reads it directly
+   published JAR's class bytecode. the bytecode scanner's scanner reads it directly
    and writes the loader-appropriate sidecar
    (`loom:injected_interfaces` inline in `fabric.mod.json`,
    `META-INF/interface_injections.json` for NeoForge / Forge) at the
    consumer's build. The library JAR ships no sidecar of its own.
 
-**AL-041 retirement:** the pre-AL-018 design also carried a redundant
+**** the pre-design also carried a redundant
 `AbstractWidgetMixin implements LayoutElementExt` mixin that injected the
 same interface via SpongePowered Mixin. Both injection paths fired
 together at consumer runtime — Fabric's loader silently de-duped, but
@@ -769,7 +769,7 @@ diamond-default-method conflict and crashed with
 `IncompatibleClassChangeError: Conflicting default methods:
 LayoutElement.setPosition` once classloading reached the loading screen.
 The mixin was deleted (`AbstractWidgetMixin.java` plus its
-`trove-gui.mixins.json` entry) — `@InjectedInterface` plus AL-018's
+`trove-gui.mixins.json` entry) — `@InjectedInterface` plus Allay's
 sidecar emission is the sole injection mechanism now. The single
 remaining mixin class is `GuiGraphicsExtractorAccessor` (pure accessor,
 no interface-injection content).
@@ -831,7 +831,7 @@ plugins {
   id("me.roundaround.allay") version "x.y.z"
 }
 
-// allay { … } block has no library-DSL knobs to set (AL-002 retired the
+// allay { … } block has no library-DSL knobs to set (the legacy DSL was retired and the
 // `library { … }` block; `libBundle` is created eagerly by the plugin from
 // the root `library_id` property).
 
@@ -865,7 +865,7 @@ required has shipped in Allay (workspace `TASKS.md` Phase 0–20
 feature-complete; verified end-to-end via `examplemod` M5 + P5.5). The
 consumer surface is a single root `library_id` property + plain
 Gradle-configuration deps on the eagerly-created `libBundle` configuration —
-no `allay { library { … } }` DSL block. Per Allay AL-002, the `perLoader`
+no `allay { library { … } }` DSL block. The `perLoader`
 flag and the dependency-substitution rule that rewrote `trove-{module}` →
 `trove-{loader}-{module}` are retired; consumers spell loader-suffixed coords
 directly in each per-loader subproject's `build.gradle.kts`.
@@ -875,7 +875,7 @@ directly in each per-loader subproject's `build.gradle.kts`.
 | `me.roundaround:roundalib:{module}` artifact pattern | `{libGroup}:{libId}-{loader}-{module}` (per-loader modules) or `{libGroup}:{libId}-{module}` (loader-neutral modules) — both derived from the consumer's `library_id` root property |
 | `me.roundaround.roundalib.*` relocation source | `{libGroup}.{libId}.*` — derived per resolved JAR's `(group, artifactId)` at Shadow time, so loader-neutral and per-loader artifacts both relocate to the same per-consumer namespace |
 | `me.roundaround.roundalib.gen.BundleInfo` contract class | `{libGroup}.{libId}.gen.BundleInfo` |
-| `roundalibBundle` configuration name | The literal `libBundle` (AL-002), created eagerly at plugin-apply so the consumer's `dependencies { "libBundle"(...) }` block evaluates against an existing configuration |
+| `roundalibBundle` configuration name | The literal `libBundle` , created eagerly at plugin-apply so the consumer's `dependencies { "libBundle"(...) }` block evaluates against an existing configuration |
 | `assets/roundalib/` resource-path rewrite source | `assets/{libId}/` |
 | `*.mixins.json` package field rewrite | unchanged (already content-aware) |
 | Consumer-declared `modules.set(...)` + `moduleDependencies.set(...)` mirror of the library's internal graph | Removed. Module deps are declared as ordinary Maven coords on the `libBundle` configuration; transitive closure flows from the published POMs (§3.4); module versions are pinned by the BOM platform the consumer adds as a `platform(...)` dep. |

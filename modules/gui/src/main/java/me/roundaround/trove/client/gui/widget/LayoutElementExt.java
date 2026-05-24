@@ -16,7 +16,7 @@ import net.minecraft.client.gui.layouts.LayoutElement;
  *
  * <p>Injected onto {@link net.minecraft.client.gui.components.AbstractWidget}
  * via this interface's {@link me.roundaround.allay.api.InjectedInterface}
- * annotation. Allay's AL-018 library-JAR corpus scan reads the annotation
+ * annotation. Allay's library-JAR corpus scan reads the annotation
  * from the published bytecode and writes the loader-appropriate sidecar
  * into the consumer's manifest at bundle time
  * ({@code custom.loom:injected_interfaces} inside {@code fabric.mod.json}
@@ -26,7 +26,7 @@ import net.minecraft.client.gui.layouts.LayoutElement;
  * button, edit box, slider, plus every Trove widget that descends from
  * {@code DrawableWidget}, transparently gains the three helpers.
  *
- * <p>The pre-AL-018 design carried a redundant SpongePowered Mixin
+ * <p>The earlier design carried a redundant SpongePowered Mixin
  * (`AbstractWidgetMixin implements LayoutElementExt`) alongside this
  * annotation as a runtime-injection vehicle. NeoForge's class loader
  * tripped on the resulting double injection with

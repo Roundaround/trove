@@ -247,7 +247,7 @@ grep `me.roundaround.roundalib` and continue the rename pass.
 ## Adding NeoForge or Forge after migration
 
 This is a separate, larger change with its own tracking under
-[workspace `TASKS.md`](../claude-workdir/TASKS.md) AL-001 / AL-027.
+[workspace `TASKS.md`](../claude-workdir/TASKS.md) / .
 The short version: convert your single-project layout into a
 multi-subproject layout with `fabric/`, `neoforge/`, `forge/`, and
 a non-project `common/` source folder that each loader subproject's

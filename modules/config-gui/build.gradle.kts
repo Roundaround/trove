@@ -6,7 +6,7 @@
 //
 // No mixins of its own (Allay's LibraryMixinExtractor manifest-free
 // path would find nothing to discover), no @InjectedInterface
-// annotations (AL-018's bytecode scanner would surface nothing
+// annotations (Allay's bytecode scanner would surface nothing
 // either), no loader manifest. Pure layout / widget code referencing
 // other Trove modules' surfaces + Mojang client APIs.
 

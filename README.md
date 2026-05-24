@@ -68,7 +68,7 @@ End result: two consumer mods bundling different Trove versions never collide in
 
 Full consumption contract in [`SPEC.md`](SPEC.md) §6; the integration showcase at [`../examplemod/`](../examplemod/) exercises every Trove module on all three loaders.
 
-> **Future plumbing rename:** Allay's `troveBundle` configuration becomes a generic `libBundle` (workspace `TASKS.md` AL-002). Migration is mechanical — change the configuration name in the consumer's `dependencies { … }` block. Trove's published coordinates are unchanged.
+> **Future plumbing rename:** Allay's `troveBundle` configuration becomes a generic `libBundle` (workspace `TASKS.md` ). Migration is mechanical — change the configuration name in the consumer's `dependencies { … }` block. Trove's published coordinates are unchanged.
 
 ## Per-loader notes
 

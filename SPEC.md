@@ -71,10 +71,9 @@ to the consumer-facing surface.
   and then pick a loader at runtime. Each loader's artifact is a complete unit;
   the cross-loader sharing is a build-time source-merge, not a published
   contract.
-- **Trove does not vendor Quilt or other loaders beyond Fabric, NeoForge, and
-  Forge.** All three of those are first-class v1 targets; Quilt (and any
-  hypothetical further loader) is on the roadmap but explicitly not in the v1
-  contract.
+- **Trove does not vendor loaders beyond Fabric, NeoForge, and Forge.** All
+  three of those are first-class v1 targets; any further loader is out of
+  scope.
 - **Trove does not expose loader-internal types in its public API.** No
   `net.fabricmc.*` import, no `net.neoforged.*` import, no
   `net.minecraftforge.*` import, no `EnvType`/`Dist`/event-bus type appears on
@@ -1081,17 +1080,12 @@ or during implementation.
    `GuiGraphicsExtractorAccessor` implementation); a per-loader authoring
    path is the fallback only when the bytecode can't be shared.
 
-2. **Quilt addition.** Adding a fourth loader follows the pattern in §3 —
-   a new `quilt/` subproject per module, identical common-source merge —
-   but is not part of the v1 release. (Forge IS in v1; only loaders beyond
-   the v1 set of `fabric` / `neoforge` / `forge` are deferred.)
-
-3. **Cross-loader integration testing.** Whether Trove's CI runs an end-to-end
+2. **Cross-loader integration testing.** Whether Trove's CI runs an end-to-end
    "build a sample consumer mod for Fabric" + "for NeoForge" + "for Forge"
    smoke test is a CI choice, not a contract choice. The contract is
    per-subproject `./gradlew build` succeeding.
 
-4. **Sample mod / documentation.** A top-level consumer-facing README has
+3. **Sample mod / documentation.** A top-level consumer-facing README has
    shipped (see [`README.md`](README.md)). An example consumer project
    exists at [`../examplemod/`](../examplemod/), exercising every Trove
    module on all three loaders. A RoundaLib → Trove migration guide has
@@ -1102,7 +1096,7 @@ or during implementation.
    `RoundaLib implements ModInitializer` entrypoint, the retired
    `BuiltinResourcePack` helper, classtweaker → accessor mixin).
 
-5. **API stability guarantees.** Trove's public API is loader-neutral by
+4. **API stability guarantees.** Trove's public API is loader-neutral by
    construction (§2.1), but whether the v1 release is itself ABI-stable across
    subsequent v1.x releases is a release-management choice, not a
    construction-time invariant.

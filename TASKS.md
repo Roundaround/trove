@@ -42,8 +42,7 @@ sequencing stays coherent in one place.
 
 ## Out of scope for v5.0.0
 
-Per SPEC §9: Quilt or other beyond-v1 loaders, cross-loader integration
-testing in CI, RoundaLib → Trove migration guide for consumers,
-ABI-stability commitment across v5.x patch releases. (Forge is NOT in
-this list — it's a v1 target alongside Fabric and NeoForge; only loaders
-beyond the v1 set of `fabric` / `neoforge` / `forge` are deferred.)
+Per SPEC §9: cross-loader integration testing in CI, RoundaLib → Trove
+migration guide for consumers, ABI-stability commitment across v5.x
+patch releases. (Forge is NOT in this list — it's a v1 target alongside
+Fabric and NeoForge.)

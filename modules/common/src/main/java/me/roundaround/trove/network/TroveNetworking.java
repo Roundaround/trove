@@ -49,6 +49,12 @@ public final class TroveNetworking {
         void sendToServer(CustomPacketPayload payload);
 
         void sendToClient(ServerPlayer player, CustomPacketPayload payload);
+
+        default <T extends CustomPacketPayload> void onRegisterC2S(C2SRegistration<T> registration) {
+        }
+
+        default <T extends CustomPacketPayload> void onRegisterS2C(S2CRegistration<T> registration) {
+        }
     }
 
     private static final List<C2SRegistration<?>> C2S_REGISTRATIONS = new CopyOnWriteArrayList<>();
@@ -62,14 +68,24 @@ public final class TroveNetworking {
             CustomPacketPayload.Type<T> type,
             StreamCodec<? super RegistryFriendlyByteBuf, T> codec,
             ServerPayloadHandler<T> handler) {
-        C2S_REGISTRATIONS.add(new C2SRegistration<>(type, codec, handler));
+        C2SRegistration<T> reg = new C2SRegistration<>(type, codec, handler);
+        C2S_REGISTRATIONS.add(reg);
+        Bridge b = bridge;
+        if (b != null) {
+            b.onRegisterC2S(reg);
+        }
     }
 
     public static <T extends CustomPacketPayload> void registerS2C(
             CustomPacketPayload.Type<T> type,
             StreamCodec<? super RegistryFriendlyByteBuf, T> codec,
             ClientPayloadHandler<T> handler) {
-        S2C_REGISTRATIONS.add(new S2CRegistration<>(type, codec, handler));
+        S2CRegistration<T> reg = new S2CRegistration<>(type, codec, handler);
+        S2C_REGISTRATIONS.add(reg);
+        Bridge b = bridge;
+        if (b != null) {
+            b.onRegisterS2C(reg);
+        }
     }
 
     public static void sendToServer(CustomPacketPayload payload) {
@@ -100,8 +116,15 @@ public final class TroveNetworking {
         return List.copyOf(S2C_REGISTRATIONS);
     }
 
+    @SuppressWarnings("unchecked")
     public static void bootstrap(Bridge impl) {
         Objects.requireNonNull(impl, "impl");
         bridge = impl;
+        for (C2SRegistration<?> reg : C2S_REGISTRATIONS) {
+            impl.onRegisterC2S((C2SRegistration<CustomPacketPayload>) reg);
+        }
+        for (S2CRegistration<?> reg : S2C_REGISTRATIONS) {
+            impl.onRegisterS2C((S2CRegistration<CustomPacketPayload>) reg);
+        }
     }
 }

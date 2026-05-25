@@ -11,12 +11,6 @@ import net.minecraft.server.level.ServerPlayer;
 
 public final class FabricNetworkingBridge implements TroveNetworking.Bridge {
     public void register() {
-        for (TroveNetworking.C2SRegistration<?> reg : TroveNetworking.c2sRegistrations()) {
-            applyC2S(reg);
-        }
-        for (TroveNetworking.S2CRegistration<?> reg : TroveNetworking.s2cRegistrations()) {
-            applyS2C(reg);
-        }
         TroveNetworking.bootstrap(this);
     }
 
@@ -31,8 +25,8 @@ public final class FabricNetworkingBridge implements TroveNetworking.Bridge {
     }
 
     @SuppressWarnings("unchecked")
-    private static <T extends CustomPacketPayload> void applyC2S(TroveNetworking.C2SRegistration<?> raw) {
-        TroveNetworking.C2SRegistration<T> reg = (TroveNetworking.C2SRegistration<T>) raw;
+    @Override
+    public <T extends CustomPacketPayload> void onRegisterC2S(TroveNetworking.C2SRegistration<T> reg) {
         PayloadTypeRegistry.serverboundPlay().register(
                 reg.type(),
                 (StreamCodec<? super RegistryFriendlyByteBuf, T>) reg.codec());
@@ -42,8 +36,8 @@ public final class FabricNetworkingBridge implements TroveNetworking.Bridge {
     }
 
     @SuppressWarnings("unchecked")
-    private static <T extends CustomPacketPayload> void applyS2C(TroveNetworking.S2CRegistration<?> raw) {
-        TroveNetworking.S2CRegistration<T> reg = (TroveNetworking.S2CRegistration<T>) raw;
+    @Override
+    public <T extends CustomPacketPayload> void onRegisterS2C(TroveNetworking.S2CRegistration<T> reg) {
         PayloadTypeRegistry.clientboundPlay().register(
                 reg.type(),
                 (StreamCodec<? super RegistryFriendlyByteBuf, T>) reg.codec());

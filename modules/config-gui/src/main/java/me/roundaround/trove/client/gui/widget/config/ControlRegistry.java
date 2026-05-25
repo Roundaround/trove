@@ -22,7 +22,7 @@ public class ControlRegistry {
 
   private static void registerDefaults() {
     try {
-      register(BooleanConfigOption.class, CheckboxControl::new);
+      register(BooleanConfigOption.class, ControlRegistry::booleanControlFactory);
       register(StringConfigOption.class, TextControl::new);
       register(IntConfigOption.class, ControlRegistry::intControlFactory);
       register(FloatConfigOption.class, ControlRegistry::floatControlFactory);
@@ -98,6 +98,15 @@ public class ControlRegistry {
   public static class NotRegisteredException extends Exception {
     @Serial
     private static final long serialVersionUID = -860661609717794905L;
+  }
+
+  private static Control<Boolean, BooleanConfigOption> booleanControlFactory(
+      Minecraft client, BooleanConfigOption option, int width, int height
+  ) {
+    Control.ControlFactory<Boolean, BooleanConfigOption> constructor = option.useCheckbox() ?
+        CheckboxControl::new :
+        ToggleControl::new;
+    return constructor.create(client, option, width, height);
   }
 
   private static Control<Integer, IntConfigOption> intControlFactory(

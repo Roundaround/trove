@@ -7,11 +7,17 @@ import net.minecraft.network.chat.Component;
 public class BooleanConfigOption extends ConfigOption<Boolean> {
   private final Component enabledLabel;
   private final Component disabledLabel;
+  private final boolean useCheckbox;
 
   protected BooleanConfigOption(Builder builder) {
     super(builder);
     this.enabledLabel = builder.enabledLabel;
     this.disabledLabel = builder.disabledLabel;
+    this.useCheckbox = builder.useCheckbox;
+  }
+
+  public boolean useCheckbox() {
+    return this.useCheckbox;
   }
 
   public Component getEnabledLabel() {
@@ -52,9 +58,14 @@ public class BooleanConfigOption extends ConfigOption<Boolean> {
     return new Builder(path).setEnabledLabel(CommonComponents.GUI_YES).setDisabledLabel(CommonComponents.GUI_NO);
   }
 
+  public static Builder checkboxBuilder(ConfigPath path) {
+    return new Builder(path).setUseCheckbox(true);
+  }
+
   public static class Builder extends AbstractBuilder<Boolean, BooleanConfigOption, Builder> {
     private Component enabledLabel = null;
     private Component disabledLabel = null;
+    private boolean useCheckbox = false;
 
     private Builder(ConfigPath path) {
       super(path);
@@ -77,6 +88,11 @@ public class BooleanConfigOption extends ConfigOption<Boolean> {
 
     public Builder setDisabledLabel(Component label) {
       this.disabledLabel = label;
+      return this;
+    }
+
+    public Builder setUseCheckbox(boolean useCheckbox) {
+      this.useCheckbox = useCheckbox;
       return this;
     }
 

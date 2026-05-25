@@ -12,6 +12,7 @@ plugins {
 
 allay {
     configureForLibrary()
+    archivesSuffix.set("")
 }
 
 dependencies {

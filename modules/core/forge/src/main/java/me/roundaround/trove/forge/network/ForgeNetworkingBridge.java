@@ -6,40 +6,53 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraftforge.event.network.CustomPayloadEvent;
+import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.network.Channel;
 import net.minecraftforge.network.ChannelBuilder;
 import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.payload.PayloadFlow;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.BiConsumer;
-import net.minecraftforge.event.network.CustomPayloadEvent;
 
 public final class ForgeNetworkingBridge implements TroveNetworking.Bridge {
+    private final List<TroveNetworking.C2SRegistration<?>> pendingC2S = new ArrayList<>();
+    private final List<TroveNetworking.S2CRegistration<?>> pendingS2C = new ArrayList<>();
     @SuppressWarnings("rawtypes")
     private volatile Channel channel;
 
-    public void register() {
+    public void register(FMLJavaModLoadingContext context) {
         TroveNetworking.bootstrap(this);
+
+        FMLCommonSetupEvent.getBus(context.getModBusGroup())
+                .addListener(event -> buildChannel());
     }
 
     @Override
     public void sendToServer(CustomPacketPayload payload) {
-        ensureChannel();
         channel.send(payload, PacketDistributor.SERVER.noArg());
     }
 
     @Override
     public void sendToClient(ServerPlayer player, CustomPacketPayload payload) {
-        ensureChannel();
         channel.send(payload, PacketDistributor.PLAYER.with(player));
     }
 
-    @SuppressWarnings("unchecked")
-    private synchronized void ensureChannel() {
-        if (channel != null) {
-            return;
-        }
+    @Override
+    public <T extends CustomPacketPayload> void onRegisterC2S(TroveNetworking.C2SRegistration<T> registration) {
+        pendingC2S.add(registration);
+    }
 
+    @Override
+    public <T extends CustomPacketPayload> void onRegisterS2C(TroveNetworking.S2CRegistration<T> registration) {
+        pendingS2C.add(registration);
+    }
+
+    @SuppressWarnings("unchecked")
+    private void buildChannel() {
         PayloadFlow<RegistryFriendlyByteBuf, CustomPacketPayload> flow = ChannelBuilder
                 .named(Identifier.fromNamespaceAndPath("trove", "main"))
                 .optional()
@@ -47,12 +60,12 @@ public final class ForgeNetworkingBridge implements TroveNetworking.Bridge {
                 .play()
                 .serverbound();
 
-        for (TroveNetworking.C2SRegistration<?> reg : TroveNetworking.c2sRegistrations()) {
+        for (TroveNetworking.C2SRegistration<?> reg : pendingC2S) {
             addC2S(flow, reg);
         }
 
         var clientFlow = flow.clientbound();
-        for (TroveNetworking.S2CRegistration<?> reg : TroveNetworking.s2cRegistrations()) {
+        for (TroveNetworking.S2CRegistration<?> reg : pendingS2C) {
             addS2C(clientFlow, reg);
         }
 

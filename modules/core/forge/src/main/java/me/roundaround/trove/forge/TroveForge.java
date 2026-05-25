@@ -38,7 +38,7 @@ public final class TroveForge {
 
         new ForgeBuiltinResourcePackBridge().register();
 
-        new ForgeNetworkingBridge().register();
+        new ForgeNetworkingBridge().register(context);
         ForgeKeyBindingsBridge.register();
 
         // FMLClientSetupEvent is fired on the mod BusGroup, CLIENT-only.

@@ -3,7 +3,8 @@
   "package": "me.roundaround.trove.client.gui.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
-    "GuiGraphicsExtractorAccessor"
+    "GuiGraphicsExtractorAccessor",
+    "ScreenWidgetAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

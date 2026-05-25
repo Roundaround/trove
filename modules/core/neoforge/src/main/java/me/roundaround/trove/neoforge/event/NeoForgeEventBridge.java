@@ -2,6 +2,7 @@ package me.roundaround.trove.neoforge.event;
 
 import me.roundaround.trove.event.ClientLifecycle;
 import me.roundaround.trove.event.ScreenInput;
+import me.roundaround.trove.event.ScreenLifecycle;
 import me.roundaround.trove.neoforge.util.NeoForgePathAccessor;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -25,6 +26,8 @@ public final class NeoForgeEventBridge {
     public void registerOnGameBus(IEventBus gameBus) {
         gameBus.addListener(ClientTickEvent.Post.class, event -> ClientLifecycle.dispatchTick());
         gameBus.addListener(ScreenEvent.KeyPressed.Pre.class, this::onScreenKeyPressed);
+        gameBus.addListener(ScreenEvent.Init.Post.class,
+                event -> ScreenLifecycle.dispatchAfterInit(event.getScreen()));
         gameBus.addListener(ServerAboutToStartEvent.class,
                 event -> this.pathAccessor.onServerStarting(event.getServer()));
         gameBus.addListener(ServerStoppedEvent.class,

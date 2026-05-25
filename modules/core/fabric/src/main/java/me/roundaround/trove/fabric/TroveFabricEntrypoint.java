@@ -2,6 +2,8 @@ package me.roundaround.trove.fabric;
 
 import me.roundaround.allay.api.Entrypoint;
 import me.roundaround.trove.env.Env;
+import me.roundaround.trove.fabric.client.FabricKeyBindingsBridge;
+import me.roundaround.trove.fabric.network.FabricNetworkingBridge;
 import me.roundaround.trove.fabric.resource.FabricBuiltinResourcePackBridge;
 import me.roundaround.trove.fabric.util.FabricPathAccessor;
 import me.roundaround.trove.resource.BuiltinResourcePack;
@@ -28,6 +30,9 @@ public final class TroveFabricEntrypoint implements ModInitializer {
         PathAccessor.bootstrap(pathAccessor);
 
         BuiltinResourcePack.bootstrap(new FabricBuiltinResourcePackBridge());
+
+        new FabricNetworkingBridge().register();
+        FabricKeyBindingsBridge.register();
     }
 
     public static FabricPathAccessor pathAccessor() {

@@ -2,7 +2,9 @@ package me.roundaround.trove.neoforge;
 
 import me.roundaround.trove.env.Env;
 import me.roundaround.trove.event.ClientLifecycle;
+import me.roundaround.trove.neoforge.client.NeoForgeKeyBindingsBridge;
 import me.roundaround.trove.neoforge.event.NeoForgeEventBridge;
+import me.roundaround.trove.neoforge.network.NeoForgeNetworkingBridge;
 import me.roundaround.trove.neoforge.resource.NeoForgeBuiltinResourcePackBridge;
 import me.roundaround.trove.neoforge.util.NeoForgePathAccessor;
 import me.roundaround.trove.util.PathAccessor;
@@ -37,6 +39,9 @@ public final class TroveNeoForge {
         new NeoForgeEventBridge(pathAccessor).registerOnGameBus(NeoForge.EVENT_BUS);
 
         new NeoForgeBuiltinResourcePackBridge().register(modBus);
+
+        new NeoForgeNetworkingBridge().register(modBus);
+        NeoForgeKeyBindingsBridge.register(modBus);
 
         modBus.addListener(FMLClientSetupEvent.class, event -> ClientLifecycle.dispatchStart());
     }

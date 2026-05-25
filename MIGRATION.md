@@ -202,14 +202,50 @@ with a direct call to your own logger / a Trove utility:
 +org.slf4j.LoggerFactory.getLogger("mymod").info("…");
 ```
 
-### Removed: `BuiltinResourcePack`
+### Moved: `BuiltinResourcePack`
 
-RoundaLib's `BuiltinResourcePack` helper wrapped Fabric's
-resource-pack API. It's gone — register your built-in resource
-packs through your loader's own API directly. On Fabric that's
-`ResourceManagerHelper.registerBuiltinResourcePack(...)`; on
-NeoForge / Forge see their respective resource-pack registration
-hooks.
+The helper survived but moved package + grew a loader-neutral
+contract that works on Fabric, NeoForge, and Forge identically:
+
+```diff
+-import me.roundaround.roundalib.util.BuiltinResourcePack;
++import me.roundaround.trove.resource.BuiltinResourcePack;
++import me.roundaround.trove.resource.PackActivation;
+```
+
+The 3-arg overload signature is unchanged (still
+`register(modId, packId, packName)`, still defaulting to
+`forceVersionCompat=true`). The 4th param on the long-form overload
+was `boolean forceVersionCompat` in RoundaLib; in Trove it's
+`PackActivation activation` followed by `boolean forceVersionCompat`,
+matching how all three loaders model pack selection (NORMAL /
+DEFAULT_ENABLED / ALWAYS_ENABLED):
+
+```diff
+-BuiltinResourcePack.register(MOD_ID, "dark-ui", Component.translatable("..."), true);
++BuiltinResourcePack.register(MOD_ID, "dark-ui", Component.translatable("..."), PackActivation.NORMAL, true);
+```
+
+The return type also changed from `boolean` to `void` — the call
+no longer returns a synchronous success flag because NeoForge / Forge
+don't register until their `AddPackFindersEvent` fires later in the
+lifecycle. Failure to locate the mod container or the pack folder is
+logged via Trove's logger and the registration is silently skipped;
+consumers that depended on the boolean return for branching need to
+verify success some other way (e.g. log inspection or a pack
+selection-screen check).
+
+Pack contents continue to live at `resourcepacks/<packId>/` inside
+the mod JAR — the Fabric convention. The NeoForge / Forge bridges
+build the `Pack` object manually rather than using NeoForge's
+`AddPackFindersEvent#addPackFinders` helper (which would assume
+`<packId>/` at the JAR root) so the JAR layout stays uniform across
+loaders.
+
+`shouldForceVersionCompat(String id)` carries over verbatim — the
+loader-neutral `ResourcePackProfileMixin` (shipped in `trove-common`)
+reads from the same `FORCED_IDS` set the `register(...)` call writes
+into.
 
 ### Class-tweakers vs accessor mixins
 

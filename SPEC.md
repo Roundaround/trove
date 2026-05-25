@@ -1055,7 +1055,7 @@ that any reader should understand before working in either tree.
 | `roundalib.mixins.json`, `roundalib-gui.mixins.json` | `trove-{loader}-{module}.mixins.json` per loader subproject |
 | `RoundaLib implements ModInitializer` in `core` (public) | Loader-side bootstrap classes only; public API has no loader entrypoint type |
 | `event.MinecraftClientEvents`, `event.ScreenInputEvent`, `event.ResourceManagerEvents` (Fabric API events) | `event.ClientLifecycle`, `event.ScreenInput` (loader-neutral), backed by per-loader adapters |
-| `BuiltinResourcePack` (Fabric resource-pack API) | Removed; consumer mods register their own resource packs through their loader |
+| `BuiltinResourcePack` (Fabric resource-pack API) | `me.roundaround.trove.resource.BuiltinResourcePack` — loader-neutral; per-loader `trove-{loader}-core` bridges wire into each loader's pack-discovery hook (`ResourceLoader.registerBuiltinPack` on Fabric, `AddPackFindersEvent` on NeoForge / Forge). Long-form `register(...)` takes `PackActivation` (NORMAL / DEFAULT_ENABLED / ALWAYS_ENABLED) instead of Fabric's `PackActivationType`. `shouldForceVersionCompat` consulted by the loader-neutral `ResourcePackProfileMixin` in `trove-common` |
 | `roundalib-gui.classtweaker` (FabricLoom classtweaker format) | Equivalent accessor declared per-loader (Fabric: classtweaker or accessor mixin; NeoForge / Forge: their accessor formats) — or, when the bytecode is loader-neutral, a single accessor mixin in `common/` registered from each loader's mixin config |
 | Maven id `me.roundaround:roundalib-{module}` | Maven id `me.roundaround:trove-{loader}-{module}` |
 | `mod_id=roundalib`, `mod_id=roundalib-config-gui`, etc. | `mod_id=trove-{loader}-core`, `mod_id=trove-{loader}-config-gui`, etc. |
@@ -1093,8 +1093,9 @@ or during implementation.
    covering the Gradle plugin swap, the `library_id` / `troveBundle`
    consumption shape, the package rename, and the few API contracts
    that genuinely changed (events, the removed
-   `RoundaLib implements ModInitializer` entrypoint, the retired
-   `BuiltinResourcePack` helper, classtweaker → accessor mixin).
+   `RoundaLib implements ModInitializer` entrypoint, the
+   loader-neutralized `BuiltinResourcePack` helper, classtweaker →
+   accessor mixin).
 
 4. **API stability guarantees.** Trove's public API is loader-neutral by
    construction (§2.1), but whether the v1 release is itself ABI-stable across

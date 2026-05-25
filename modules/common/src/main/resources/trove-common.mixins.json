@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "package": "me.roundaround.trove.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "ResourcePackProfileMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

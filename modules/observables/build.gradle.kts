@@ -8,5 +8,5 @@ plugins {
 }
 
 allay {
-    configureForLoaderNeutralLibrary()
+    loaderNeutralLibraryMode()
 }

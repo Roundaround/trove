@@ -11,7 +11,7 @@ plugins {
 }
 
 allay {
-    configureForLibrary()
+    libraryMode()
     archivesSuffix.set("")
 }
 

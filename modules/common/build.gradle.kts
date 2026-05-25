@@ -5,7 +5,7 @@
 // loader binds to (Env, Trove, PathAccessor interface, event interfaces,
 // LoggerOutputStream, BundleInfo stub).
 //
-// `configureForLoaderNeutralLibrary()` is the documentation-side declaration;
+// `loaderNeutralLibraryMode()` is the documentation-side declaration;
 // the actual mode-switch in Allay's apply() reads `loader_neutral=true` from
 // gradle.properties (apply() runs before this DSL block). See Allay SPEC §4.5.
 
@@ -14,5 +14,5 @@ plugins {
 }
 
 allay {
-    configureForLoaderNeutralLibrary()
+    loaderNeutralLibraryMode()
 }

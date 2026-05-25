@@ -15,7 +15,7 @@ plugins {
 }
 
 allay {
-    configureForLoaderNeutralLibrary()
+    loaderNeutralLibraryMode()
 }
 
 dependencies {

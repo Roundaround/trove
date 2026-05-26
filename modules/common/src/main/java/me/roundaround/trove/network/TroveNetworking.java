@@ -50,6 +50,10 @@ public final class TroveNetworking {
 
         void sendToClient(ServerPlayer player, CustomPacketPayload payload);
 
+        default boolean canSend(ServerPlayer player, CustomPacketPayload.Type<?> type) {
+            return true;
+        }
+
         default <T extends CustomPacketPayload> void onRegisterC2S(C2SRegistration<T> registration) {
         }
 
@@ -106,6 +110,16 @@ public final class TroveNetworking {
                             + "The loader-side core module is responsible for bootstrap.");
         }
         b.sendToClient(player, payload);
+    }
+
+    public static boolean canSend(ServerPlayer player, CustomPacketPayload.Type<?> type) {
+        Bridge b = bridge;
+        if (b == null) {
+            throw new IllegalStateException(
+                    "TroveNetworking.canSend() called before bootstrap(). "
+                            + "The loader-side core module is responsible for bootstrap.");
+        }
+        return b.canSend(player, type);
     }
 
     public static List<C2SRegistration<?>> c2sRegistrations() {

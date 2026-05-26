@@ -24,6 +24,11 @@ public final class FabricNetworkingBridge implements TroveNetworking.Bridge {
         ServerPlayNetworking.send(player, payload);
     }
 
+    @Override
+    public boolean canSend(ServerPlayer player, CustomPacketPayload.Type<?> type) {
+        return ServerPlayNetworking.canSend(player, type);
+    }
+
     @SuppressWarnings("unchecked")
     @Override
     public <T extends CustomPacketPayload> void onRegisterC2S(TroveNetworking.C2SRegistration<T> reg) {

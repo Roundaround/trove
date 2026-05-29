@@ -26,6 +26,7 @@ import net.minecraft.network.chat.Component;
 public abstract class ConfigOption<D> {
   private final ConfigPath path;
   private final Component label;
+  private final Component description;
   private final D defaultValue;
   private final boolean noGui;
   private final Function<D, String> toStringFunction;
@@ -46,13 +47,15 @@ public abstract class ConfigOption<D> {
 
   protected <C extends ConfigOption<D>, B extends AbstractBuilder<D, C, B>> ConfigOption(
       AbstractBuilder<D, C, B> builder) {
-    this(builder.path, builder.label, builder.defaultValue, builder.noGui, builder.toStringFunction, builder.comment,
-        builder.validators, builder.onUpdate, builder.disabledValueBehavior, builder.disabledValueSupplier);
+    this(builder.path, builder.label, builder.description, builder.defaultValue, builder.noGui,
+        builder.toStringFunction, builder.comment, builder.validators, builder.onUpdate, builder.disabledValueBehavior,
+        builder.disabledValueSupplier);
   }
 
   protected <C extends ConfigOption<D>> ConfigOption(
       ConfigPath path,
       Component label,
+      Component description,
       D defaultValue,
       boolean noGui,
       Function<D, String> toStringFunction,
@@ -63,6 +66,7 @@ public abstract class ConfigOption<D> {
       Function<ConfigOption<D>, D> disabledValueSupplier) {
     this.path = path;
     this.label = label;
+    this.description = description;
     this.defaultValue = defaultValue;
     this.noGui = noGui;
     this.toStringFunction = toStringFunction;
@@ -111,6 +115,26 @@ public abstract class ConfigOption<D> {
       return this.getDefaultLabel();
     }
     return this.label;
+  }
+
+  /**
+   * The explicit, translatable tooltip description for this option, or
+   * {@code null} if none was set on the builder.
+   *
+   * <p>Unlike {@link #getLabel()}, this getter deliberately does NOT fall back
+   * to a derived translatable component. A tooltip description must render
+   * nothing when neither an explicit value nor a present lang key exists, and a
+   * {@link Component} cannot answer whether its key resolves without
+   * client-side {@code I18n}. The config module therefore exposes raw
+   * ingredients only: the explicit override here and the derived key string via
+   * {@link #getDefaultDescriptionKey()}. The client-side config-gui module
+   * decides whether to render the derived key by probing {@code I18n.exists}.
+   *
+   * <p>This is distinct from {@link #getComment()}, which is the non-i18n
+   * English text written into the TOML config file.
+   */
+  public Component getDescription() {
+    return this.description;
   }
 
   public List<String> getComment() {
@@ -202,6 +226,20 @@ public abstract class ConfigOption<D> {
     return Component.translatable(this.modId + "." + this.path.toString(".") + ".label");
   }
 
+  /**
+   * The derived lang key for this option's tooltip description, mirroring
+   * {@link #getDefaultLabel()}'s formula but with a {@code .tooltip} suffix
+   * (e.g. {@code modid.group.id.tooltip}).
+   *
+   * <p>Returns the raw key {@link String} (not a {@link Component}) on purpose:
+   * the client-side config-gui needs to run {@code I18n.exists(key)} before
+   * deciding to render the line, and {@code I18n} is a client-only type that
+   * must not be imported by this loader- and client-agnostic module.
+   */
+  public String getDefaultDescriptionKey() {
+    return this.modId + "." + this.path.toString(".") + ".tooltip";
+  }
+
   public void setValue(D pendingValue) {
     if (this.isDisabled()) {
       return;
@@ -267,6 +305,7 @@ public abstract class ConfigOption<D> {
   public static abstract class AbstractBuilder<D, C extends ConfigOption<D>, B extends AbstractBuilder<D, C, B>> {
     protected final ConfigPath path;
     protected Component label = null;
+    protected Component description = null;
     protected D defaultValue;
     protected boolean noGui = false;
     protected Function<D, String> toStringFunction = Object::toString;
@@ -289,6 +328,29 @@ public abstract class ConfigOption<D> {
 
     public B setLabel(Component label) {
       this.label = label;
+      return this.self();
+    }
+
+    /**
+     * Set an explicit, translatable tooltip description for this option by lang
+     * key. The given key is wrapped in {@link Component#translatable(String)}.
+     * An explicitly-set description is shown unconditionally in the config-gui
+     * tooltip (no {@code I18n.exists} gate). This is separate from
+     * {@link #setComment} (the non-i18n TOML comment).
+     */
+    public B setDescription(String i18nKey) {
+      this.description = Component.translatable(i18nKey);
+      return this.self();
+    }
+
+    /**
+     * Set an explicit tooltip description {@link Component} for this option. An
+     * explicitly-set description is shown unconditionally in the config-gui
+     * tooltip. This is separate from {@link #setComment} (the non-i18n TOML
+     * comment).
+     */
+    public B setDescription(Component description) {
+      this.description = description;
       return this.self();
     }
 

@@ -3,6 +3,7 @@ package me.roundaround.trove.client.gui.widget.config;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 
 import me.roundaround.trove.client.gui.icon.BuiltinIcon;
 import me.roundaround.trove.client.gui.layout.linear.LinearLayoutWidget;
@@ -22,6 +23,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 
 public class ConfigListWidget extends ParentElementEntryListWidget<ConfigListWidget.Entry> {
@@ -194,10 +196,7 @@ public class ConfigListWidget extends ParentElementEntryListWidget<ConfigListWid
 
       this.option = option;
 
-      ArrayList<Component> tooltipLines = new ArrayList<>();
-      tooltipLines.add(option.getLabel());
-      tooltipLines.add(Component.literal(option.getPath().toString()).withStyle(ChatFormatting.GRAY));
-      this.tooltip = this.addDrawable(new TooltipWidget(tooltipLines));
+      this.tooltip = this.addDrawable(new TooltipWidget(buildTooltipLines(option, I18n::exists)));
 
       this.layout = LinearLayoutWidget.horizontal(
           this.getContentLeft(), this.getContentTop(), this.getContentWidth(), this.getContentHeight())
@@ -234,6 +233,41 @@ public class ConfigListWidget extends ParentElementEntryListWidget<ConfigListWid
             this.getContentLeft(), this.getContentTop(), this.getContentWidth(), this.getContentHeight());
       });
       this.layout.visitWidgets(this::addDrawableChild);
+    }
+
+    /**
+     * Build the ordered list of tooltip lines for an option's row. Pure and
+     * I18n-free so it can be unit-tested in a plain JVM: the caller injects the
+     * key-existence probe (production uses {@code I18n::exists}).
+     *
+     * <p>Ordering: label first, the description in the middle, the grey path
+     * last. Description precedence:
+     * <ol>
+     *   <li>An explicit {@link ConfigOption#getDescription()} component is shown
+     *       unconditionally.</li>
+     *   <li>Otherwise the derived {@code .tooltip} key
+     *       ({@link ConfigOption#getDefaultDescriptionKey()}) is shown only if
+     *       {@code keyExists} reports it resolves — no raw-key leak.</li>
+     *   <li>Otherwise no description line is added (the row keeps the original
+     *       label + grey path).</li>
+     * </ol>
+     */
+    static List<Component> buildTooltipLines(ConfigOption<?> option, Predicate<String> keyExists) {
+      ArrayList<Component> lines = new ArrayList<>();
+      lines.add(option.getLabel());
+
+      Component description = option.getDescription();
+      if (description != null) {
+        lines.add(description);
+      } else {
+        String key = option.getDefaultDescriptionKey();
+        if (keyExists.test(key)) {
+          lines.add(Component.translatable(key));
+        }
+      }
+
+      lines.add(Component.literal(option.getPath().toString()).withStyle(ChatFormatting.GRAY));
+      return lines;
     }
 
     public O getOption() {

@@ -22,7 +22,6 @@ public abstract class ConfigOptionSubScreen<D, O extends ConfigOption<D>> extend
   protected final ConfigScreen parent;
   protected final O option;
   protected final String modId;
-  protected final Component helpShortText;
   protected final Component helpCloseText;
   protected final Component helpResetText;
   protected final NonPositioningLayoutWidget nonPositioningRoot = new NonPositioningLayoutWidget();
@@ -38,7 +37,6 @@ public abstract class ConfigOptionSubScreen<D, O extends ConfigOption<D>> extend
     this.option = option;
     this.modId = option.getModId();
 
-    this.helpShortText = Component.translatable(this.modId + ".trove.help.short");
     this.helpCloseText = Component.translatable(this.modId + ".trove.help.close");
     this.helpResetText = InputQuirks.REPLACE_CTRL_KEY_WITH_CMD_KEY ?
         Component.translatable(this.modId + ".trove.help.reset.mac") :

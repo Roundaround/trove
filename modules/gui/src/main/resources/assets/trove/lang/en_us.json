@@ -13,7 +13,6 @@
   "${modId}.trove.step_down.tooltip": "Decrement by %s",
   "${modId}.trove.toggle.enabled": "Enabled",
   "${modId}.trove.toggle.disabled": "Disabled",
-  "${modId}.trove.help.short": "Shift for help",
   "${modId}.trove.help.close": "Esc: back to previous screen",
   "${modId}.trove.help.reset.win": "Ctrl + R: reset to default",
   "${modId}.trove.help.reset.mac": "Cmd + R: reset to default",

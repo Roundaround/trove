@@ -44,6 +44,19 @@ public abstract class DrawableWidget extends AbstractWidget {
   }
 
   @Override
+  public boolean isMouseOver(double mouseX, double mouseY) {
+    // Non-interactive widgets must not claim the cursor during Screen mouse-event routing. In MC 26.1+
+    // a Screen dispatches a click to getChildAt(x, y) -- the FIRST child whose isMouseOver covers the
+    // point -- and to that child alone (it no longer falls through to the next child). A drawable that
+    // reported true here would shadow a real, interactive widget sharing that area (e.g. a button under
+    // a full-width header label), silently swallowing the click since the drawable itself can't handle
+    // it (isValidClickButton is false). Returning false keeps drawables out of event routing entirely.
+    // Hover rendering is unaffected: isHovered is computed from the widget bounds in extractRenderState,
+    // not from this method.
+    return false;
+  }
+
+  @Override
   @Nullable
   public ComponentPath nextFocusPath(FocusNavigationEvent navigation) {
     return null;

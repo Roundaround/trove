@@ -22,7 +22,6 @@ public abstract class PositionEditScreen extends ConfigOptionSubScreen<Position,
 
   protected LinearLayoutWidget bottomRight;
   protected LinearLayoutWidget mover;
-  protected boolean hasShiftDown = false;
 
   protected PositionEditScreen(Component title, ConfigScreen parent, PositionConfigOption configOption) {
     super(title, parent, configOption);
@@ -48,8 +47,6 @@ public abstract class PositionEditScreen extends ConfigOptionSubScreen<Position,
 
   @Override
   public boolean keyPressed(KeyEvent input) {
-    this.hasShiftDown = input.hasShiftDown();
-
     Position.Direction direction = switch (input.input()) {
       case GLFW.GLFW_KEY_UP -> Position.Direction.UP;
       case GLFW.GLFW_KEY_DOWN -> Position.Direction.DOWN;
@@ -68,16 +65,16 @@ public abstract class PositionEditScreen extends ConfigOptionSubScreen<Position,
   }
 
   @Override
-  protected List<Component> getHelpLong() {
+  protected List<Component> getHelpText() {
     ArrayList<Component> full = new ArrayList<>();
     full.add(this.helpMoveSingleText);
     full.add(this.helpMoveMultiText);
-    full.addAll(super.getHelpLong());
+    full.addAll(super.getHelpText());
     return full;
   }
 
   protected int getMoveAmount(Position.Direction direction) {
-    return this.hasShiftDown ? this.getLargeMoveAmount(direction) : this.getSmallMoveAmount(direction);
+    return this.minecraft.hasShiftDown() ? this.getLargeMoveAmount(direction) : this.getSmallMoveAmount(direction);
   }
 
   protected int getSmallMoveAmount(Position.Direction direction) {

@@ -7,7 +7,6 @@ import me.roundaround.trove.client.gui.util.GuiUtil;
 import me.roundaround.trove.client.gui.widget.IconButtonWidget;
 import me.roundaround.trove.client.gui.widget.drawable.LabelWidget;
 import me.roundaround.trove.config.option.ConfigOption;
-import me.roundaround.trove.observable.Subject;
 import me.roundaround.trove.observable.Subscription;
 import net.minecraft.client.gui.layouts.HeaderAndFooterLayout;
 import net.minecraft.client.gui.screens.Screen;
@@ -18,7 +17,6 @@ import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 
 public abstract class ConfigOptionSubScreen<D, O extends ConfigOption<D>> extends Screen {
   protected final ConfigScreen parent;
@@ -27,7 +25,6 @@ public abstract class ConfigOptionSubScreen<D, O extends ConfigOption<D>> extend
   protected final Component helpShortText;
   protected final Component helpCloseText;
   protected final Component helpResetText;
-  protected Subject<Boolean> shiftState;
   protected final NonPositioningLayoutWidget nonPositioningRoot = new NonPositioningLayoutWidget();
   protected final List<Subscription> subscriptions = new ArrayList<>();
 
@@ -46,8 +43,6 @@ public abstract class ConfigOptionSubScreen<D, O extends ConfigOption<D>> extend
     this.helpResetText = InputQuirks.REPLACE_CTRL_KEY_WITH_CMD_KEY ?
         Component.translatable(this.modId + ".trove.help.reset.mac") :
         Component.translatable(this.modId + ".trove.help.reset.win");
-
-    this.shiftState = Subject.of(false);
   }
 
   @Override
@@ -79,13 +74,11 @@ public abstract class ConfigOptionSubScreen<D, O extends ConfigOption<D>> extend
     this.subscriptions.forEach(Subscription::close);
     this.subscriptions.clear();
 
-    Objects.requireNonNull(this.minecraft).setScreen(this.parent.copy());
+    this.minecraft.setScreen(this.parent.copy());
   }
 
   @Override
   public boolean keyPressed(KeyEvent input) {
-    this.shiftState.set(input.hasShiftDown());
-
     if (input.input() == GLFW.GLFW_KEY_R) {
       if (input.hasControlDown()) {
         this.resetToDefault();
@@ -96,25 +89,7 @@ public abstract class ConfigOptionSubScreen<D, O extends ConfigOption<D>> extend
     return super.keyPressed(input);
   }
 
-  @Override
-  public boolean keyReleased(KeyEvent input) {
-    this.shiftState.set(input.hasShiftDown());
-    return super.keyReleased(input);
-  }
-
-  protected List<Component> getCurrentHelp() {
-    return this.getCurrentHelp(this.shiftState.get());
-  }
-
-  protected List<Component> getCurrentHelp(boolean shiftDown) {
-    return this.shiftState.get() ? this.getHelpLong() : this.getHelpShort();
-  }
-
-  protected List<Component> getHelpShort() {
-    return List.of(this.helpShortText);
-  }
-
-  protected List<Component> getHelpLong() {
+  protected List<Component> getHelpText() {
     return List.of(this.helpCloseText, this.helpResetText);
   }
 
@@ -170,17 +145,13 @@ public abstract class ConfigOptionSubScreen<D, O extends ConfigOption<D>> extend
   }
 
   protected LabelWidget createHelpLabel() {
-    LabelWidget helpLabel = LabelWidget.builder(this.font, this.getCurrentHelp())
+    return LabelWidget.builder(this.font, this.getHelpText())
         .alignTextLeft()
         .alignTextBottom()
         .lineSpacing(2)
         .hideBackground()
         .showShadow()
         .build();
-    this.subscriptions.add(this.shiftState.subscribe((shiftDown) -> {
-      helpLabel.setText(this.getCurrentHelp(shiftDown));
-    }));
-    return helpLabel;
   }
 
   protected void placeHelpLabel(LabelWidget helpLabel) {

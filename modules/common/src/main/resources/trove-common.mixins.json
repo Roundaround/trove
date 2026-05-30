@@ -5,6 +5,9 @@
   "mixins": [
     "ResourcePackProfileMixin"
   ],
+  "client": [
+    "KeyMappingAccessor"
+  ],
   "injectors": {
     "defaultRequire": 1
   }

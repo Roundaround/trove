@@ -1,5 +1,6 @@
 {
   "required": true,
+  "minVersion": "0.8",
   "package": "me.roundaround.trove.client.gui.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [

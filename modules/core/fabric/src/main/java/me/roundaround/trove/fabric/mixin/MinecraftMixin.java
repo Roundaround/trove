@@ -19,4 +19,9 @@ public abstract class MinecraftMixin {
     private void trove$onTick(CallbackInfo ci) {
         ClientLifecycle.dispatchTick();
     }
+
+    @Inject(method = "close", at = @At("HEAD"))
+    private void trove$onStop(CallbackInfo ci) {
+        ClientLifecycle.dispatchStop();
+    }
 }

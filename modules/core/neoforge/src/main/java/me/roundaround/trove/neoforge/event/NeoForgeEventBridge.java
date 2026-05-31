@@ -9,6 +9,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.neoforged.neoforge.event.GameShuttingDownEvent;
 import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 
@@ -25,6 +26,7 @@ public final class NeoForgeEventBridge {
 
     public void registerOnGameBus(IEventBus gameBus) {
         gameBus.addListener(ClientTickEvent.Post.class, event -> ClientLifecycle.dispatchTick());
+        gameBus.addListener(GameShuttingDownEvent.class, event -> ClientLifecycle.dispatchStop());
         gameBus.addListener(ScreenEvent.KeyPressed.Pre.class, this::onScreenKeyPressed);
         gameBus.addListener(ScreenEvent.Init.Post.class,
                 event -> ScreenLifecycle.dispatchAfterInit(event.getScreen()));

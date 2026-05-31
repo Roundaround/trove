@@ -11,6 +11,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 // dispatch.
 public final class ClientLifecycle {
     private static final List<Runnable> START_LISTENERS = new CopyOnWriteArrayList<>();
+    private static final List<Runnable> STOP_LISTENERS = new CopyOnWriteArrayList<>();
     private static final List<Runnable> TICK_LISTENERS = new CopyOnWriteArrayList<>();
     private static final List<ResourceReloadListener> RELOAD_LISTENERS = new CopyOnWriteArrayList<>();
 
@@ -20,6 +21,11 @@ public final class ClientLifecycle {
     public static Subscription onStart(Runnable callback) {
         START_LISTENERS.add(callback);
         return () -> START_LISTENERS.remove(callback);
+    }
+
+    public static Subscription onStop(Runnable callback) {
+        STOP_LISTENERS.add(callback);
+        return () -> STOP_LISTENERS.remove(callback);
     }
 
     public static Subscription onTick(Runnable callback) {
@@ -34,6 +40,12 @@ public final class ClientLifecycle {
 
     public static void dispatchStart() {
         for (Runnable r : START_LISTENERS) {
+            r.run();
+        }
+    }
+
+    public static void dispatchStop() {
+        for (Runnable r : STOP_LISTENERS) {
             r.run();
         }
     }

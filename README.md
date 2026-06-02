@@ -14,8 +14,9 @@ A shared library for Minecraft mods on **Minecraft 26.1+**, consumed as a binary
 | `gui` | Layout primitives (`LinearLayoutWidget`, `ThreeSectionLayoutWidget`, `GridWidget`, …), widgets, icon sprites, `BaseScreen` scaffolding | — |
 | `config-gui` | Editor screens + controls (`ConfigScreen`, `IntSliderControl`, `EnumCycleControl`, …) for `ModConfig` instances | `config`, `gui`, `observables` |
 | `network` | Packet codec utilities (`TrovePacketCodecs`), request/response correlation (`RequestTracker`) | — |
+| `datagen` | Loader-neutral, Fabric-style data-generation helpers — model / tag / recipe / language / loot provider bases plus the `AllayDataGenerator` / `Pack` entry contract; driven by Allay's `runData` task (see [Data generation](#data-generation)) | — |
 
-Each module publishes once per loader: `me.roundaround:trove-{fabric,neoforge,forge}-{module}` — eighteen JAR artifacts plus a POM-only `me.roundaround:trove-bom` pinning the matching versions.
+`core` publishes once per loader (`me.roundaround:trove-{fabric,neoforge,forge}-core`); every other module is loader-neutral and publishes a single JAR (`me.roundaround:trove-{module}`). A POM-only `me.roundaround:trove-bom` pins the matching versions.
 
 Full public-API enumeration in [`SPEC.md`](SPEC.md) §5.
 
@@ -69,6 +70,96 @@ End result: two consumer mods bundling different Trove versions never collide in
 Full consumption contract in [`SPEC.md`](SPEC.md) §6; the integration showcase at [`../examplemod/`](../examplemod/) exercises every Trove module on all three loaders.
 
 > **Future plumbing rename:** Allay's `troveBundle` configuration becomes a generic `libBundle` (workspace `TASKS.md` ). Migration is mechanical — change the configuration name in the consumer's `dependencies { … }` block. Trove's published coordinates are unchanged.
+
+## Data generation
+
+`trove-datagen` is a loader-neutral, Fabric-style data-generation helper API. It runs under Allay's `runData` task — a vanilla `net.minecraft.data` launcher with **no loader on the classpath** — and is discovered through Allay's `@DataGen` annotation. Generated assets land in the consumer's committed `src/main/generated` and are folded into the mod resources, so they ship in the JAR for all three loaders without re-running datagen. See [Allay's README — Data generation](../allay/README.md#data-generation) for the build-side wiring (`runData`, the `datagen { }` DSL, `@DataGen` discovery); this section covers the provider API.
+
+### Entry contract
+
+Annotate a class with `@DataGen` (from Allay's `api` jar) and implement `AllayDataGenerator` — it must have a public no-arg constructor. Register providers on the `Pack`:
+
+```java
+import me.roundaround.allay.api.DataGen;
+import me.roundaround.trove.datagen.AllayDataGenerator;
+import me.roundaround.trove.datagen.Pack;
+
+@DataGen
+public final class MyData implements AllayDataGenerator {
+  @Override
+  public void onInitializeDataGenerator(Pack pack) {
+    pack.addProvider(MyModels::new);     // Pack.Factory          — create(ModOutput)
+    pack.addProvider(MyBlockTags::new);  // Pack.RegistryFactory  — create(ModOutput, registries)
+    pack.addProvider(MyRecipes::new);
+    pack.addProvider(MyLang::new);
+    pack.addProvider(MyBlockLoot::new);
+  }
+}
+```
+
+`Pack.addProvider` has two overloads: `Factory<T>` (`create(ModOutput)`) for providers that only need the mod-aware output, and `RegistryFactory<T>` (`create(ModOutput, CompletableFuture<HolderLookup.Provider>)`) for providers that also need the registry lookup. `ModOutput` is a `PackOutput` carrying the mod id, so output is namespaced to your mod automatically — no loader-specific `ModContainer`.
+
+### Helper providers
+
+Each wraps a vanilla `net.minecraft.data` provider and exposes only the override(s) you care about. All reference `net.minecraft.*` only — no `net.fabricmc` / `net.neoforged` / `net.minecraftforge` types.
+
+| Class (`me.roundaround.trove.datagen.provider.*`) | Extend & override | Generates |
+|---|---|---|
+| `AllayModelProvider` | `generateItemModels(ItemModelGenerators)`, `generateBlockStateModels(BlockModelGenerators)` | item + block models (`assets/<mod>/{models,items,blockstates}`). Mod-scoped — no vanilla whole-registry validation. |
+| `AllayTagProvider.Blocks` / `.Items` (or `AllayTagProvider<T>`) | `addTags(HolderLookup.Provider)`, building with `tag(TagKey<T>)` | tags (`data/<mod>/tags/…`) |
+| `AllayRecipeProvider` | `createRecipeProvider(...)` returning an `AllayRecipeProvider.Provider` whose `buildRecipes()` you implement | recipes |
+| `AllayLanguageProvider` | `generateTranslations(HolderLookup.Provider, TranslationBuilder)` | `assets/<mod>/lang/<code>.json` |
+| `AllayBlockLootProvider` | `generate()` (vanilla `dropSelf`, `add`, `createOreDrop`, …) | block loot tables |
+
+A language provider is the simplest (it needs no registered content):
+
+```java
+import me.roundaround.trove.datagen.ModOutput;
+import me.roundaround.trove.datagen.provider.AllayLanguageProvider;
+import net.minecraft.core.HolderLookup;
+import java.util.concurrent.CompletableFuture;
+
+public final class MyLang extends AllayLanguageProvider {
+  public MyLang(ModOutput output, CompletableFuture<HolderLookup.Provider> registries) {
+    super(output, "en_us", registries);
+  }
+
+  @Override
+  public void generateTranslations(HolderLookup.Provider registries, TranslationBuilder b) {
+    b.add("itemGroup.mymod.main", "My Mod");
+    b.add(MyItems.RUBY, "Ruby"); // Item/Block/EntityType overloads resolve getDescriptionId()
+  }
+}
+```
+
+An item-model provider loops over content (the kind of generation a mod like `axolotl-buckets` does by hand today):
+
+```java
+public final class MyModels extends AllayModelProvider {
+  public MyModels(ModOutput output) { super(output); }
+
+  @Override public void generateBlockStateModels(BlockModelGenerators gen) {}
+
+  @Override public void generateItemModels(ItemModelGenerators gen) {
+    gen.generateFlatItem(MyItems.RUBY, ModelTemplates.FLAT_ITEM);
+  }
+}
+```
+
+### Consuming
+
+Bundle the library alongside Trove's other modules and run datagen:
+
+```kotlin
+dependencies {
+  libBundle(platform("me.roundaround:trove-bom:<version>"))
+  libBundle("me.roundaround:trove-datagen")
+}
+```
+
+```sh
+./gradlew runData   # writes into src/main/generated
+```
 
 ## Per-loader notes
 

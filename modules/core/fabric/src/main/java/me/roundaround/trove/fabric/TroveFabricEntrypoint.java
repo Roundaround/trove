@@ -2,6 +2,7 @@ package me.roundaround.trove.fabric;
 
 import me.roundaround.allay.api.Entrypoint;
 import me.roundaround.trove.env.Env;
+import me.roundaround.trove.fabric.client.FabricHudBridge;
 import me.roundaround.trove.fabric.client.FabricKeyBindingsBridge;
 import me.roundaround.trove.fabric.network.FabricNetworkingBridge;
 import me.roundaround.trove.fabric.resource.FabricBuiltinResourcePackBridge;
@@ -33,6 +34,11 @@ public final class TroveFabricEntrypoint implements ModInitializer {
 
         new FabricNetworkingBridge().register();
         FabricKeyBindingsBridge.register();
+
+        // HudElementRegistry lives in the client-only fabric-rendering API, so only touch it client-side.
+        if (envType == EnvType.CLIENT) {
+            FabricHudBridge.register();
+        }
     }
 
     public static FabricPathAccessor pathAccessor() {

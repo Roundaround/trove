@@ -2,6 +2,7 @@ package me.roundaround.trove.forge;
 
 import me.roundaround.trove.env.Env;
 import me.roundaround.trove.event.ClientLifecycle;
+import me.roundaround.trove.forge.client.ForgeHudBridge;
 import me.roundaround.trove.forge.client.ForgeKeyBindingsBridge;
 import me.roundaround.trove.forge.event.ForgeEventBridge;
 import me.roundaround.trove.forge.network.ForgeNetworkingBridge;
@@ -40,6 +41,7 @@ public final class TroveForge {
 
         new ForgeNetworkingBridge().register(context);
         ForgeKeyBindingsBridge.register();
+        ForgeHudBridge.register();
 
         // FMLClientSetupEvent is fired on the mod BusGroup, CLIENT-only.
         // getBus(...) is safe to call on either side; the listener fires

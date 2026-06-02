@@ -33,10 +33,11 @@ version = "${properties["mod_version"]}+${properties["minecraft_version"]}"
 // Lists must stay in sync with `settings.gradle.kts`.
 //
 // Loader scope (SPEC §1.1): Fabric, NeoForge, and Forge are all first-class
-// v1 targets. After TR-017 the BOM emits 9 entries — 1 per-loader module
-// (`core`) × 3 loaders (3) + 6 loader-neutral modules.
+// v1 targets. After TR-017 the BOM emits 10 entries — 1 per-loader module
+// (`core`) × 3 loaders (3) + 7 loader-neutral modules.
+// (Bumped from 9 to 10 when the loader-neutral `datagen` module landed.)
 private val perLoaderModules = listOf("core")
-private val loaderNeutralModules = listOf("common", "observables", "network", "config", "gui", "config-gui")
+private val loaderNeutralModules = listOf("common", "observables", "network", "config", "gui", "config-gui", "datagen")
 private val troveLoaders = listOf("fabric", "neoforge", "forge")
 
 dependencies {
@@ -91,8 +92,9 @@ publishing {
 
 tasks.register("publishAll") {
     group = "publishing"
-    description = "Publish all 19 Trove artifacts to the Roundaround Maven repository: " +
-            "the 18 (module, loader) JARs plus the trove-bom POM-only artifact."
+    description = "Publish all 20 Trove artifacts to the Roundaround Maven repository: " +
+            "the 19 (module, loader) JARs plus the trove-bom POM-only artifact."
+    // (Bumped from 19/18 to 20/19 when the loader-neutral `datagen` module landed.)
     // Per-subproject Maven publish tasks. Allay's PublishingConfigurator
     // names them `publish{PubName}PublicationTo{RepoName}Repository` with
     // PubName="maven" and RepoName="RoundaroundMaven" → single "Repository"

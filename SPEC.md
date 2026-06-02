@@ -242,12 +242,12 @@ me.roundaround:trove-{module}:{mod_version}+{minecraft_version}
 
 For example:
 
-- `me.roundaround:trove-common:5.0.0+26.1`
-- `me.roundaround:trove-observables:5.0.0+26.1`
-- `me.roundaround:trove-network:5.0.0+26.1`
-- `me.roundaround:trove-config:5.0.0+26.1`
-- `me.roundaround:trove-gui:5.0.0+26.1`
-- `me.roundaround:trove-config-gui:5.0.0+26.1`
+- `me.roundaround:trove-common:1.0.0+26.1`
+- `me.roundaround:trove-observables:1.0.0+26.1`
+- `me.roundaround:trove-network:1.0.0+26.1`
+- `me.roundaround:trove-config:1.0.0+26.1`
+- `me.roundaround:trove-gui:1.0.0+26.1`
+- `me.roundaround:trove-config-gui:1.0.0+26.1`
 
 Per-loader modules publish as:
 
@@ -257,9 +257,9 @@ me.roundaround:trove-{loader}-{module}:{mod_version}+{minecraft_version}
 
 After TR-017 the only per-loader module is `core`:
 
-- `me.roundaround:trove-fabric-core:5.0.0+26.1`
-- `me.roundaround:trove-neoforge-core:5.0.0+26.1`
-- `me.roundaround:trove-forge-core:5.0.0+26.1`
+- `me.roundaround:trove-fabric-core:1.0.0+26.1`
+- `me.roundaround:trove-neoforge-core:1.0.0+26.1`
+- `me.roundaround:trove-forge-core:1.0.0+26.1`
 
 The `mod_version` and `minecraft_version` segments come from
 `gradle.properties` per Allay's full-version composition rule (Allay SPEC §5.1).
@@ -836,7 +836,7 @@ plugins {
 
 dependencies {
   // BOM platform — pins versions for every me.roundaround:trove-* dep below.
-  "libBundle"(platform("me.roundaround:trove-bom:5.0.0+26.1"))
+  "libBundle"(platform("me.roundaround:trove-bom:1.0.0+26.1"))
 
   // Loader-neutral modules: spelled once, no loader axis (TR-003).
   "libBundle"("me.roundaround:trove-config")
@@ -971,7 +971,7 @@ After the consumer's build:
 - The mod loader sees one mod (the consumer) with one manifest. Trove is
   invisible from the loader's perspective — it does not appear in the user's
   mod list and does not have its own lifecycle.
-- Two consumer mods bundling Trove `5.0.0` and Trove `5.1.0` coexist in the
+- Two consumer mods bundling Trove `1.0.0` and Trove `1.1.0` coexist in the
   same JVM without classpath collision.
 
 These guarantees come from Allay; Trove's responsibility is to publish JARs
@@ -1027,7 +1027,7 @@ subproject ships a single base JAR.
 
 ### 7.3. Versioning
 
-A single library version (e.g. `5.0.0`) covers all modules across all three
+A single library version (e.g. `1.0.0`) covers all modules across all three
 loaders in a release. Per-module independent versioning is out of scope. The
 full artifact version is `{mod_version}+{minecraft_version}` per Allay's
 composition rule.
@@ -1128,7 +1128,7 @@ A reasonable order for the rewrite, end-to-end:
    working mod for Fabric, NeoForge, and Forge.
 
 Each step is a discrete, committable unit. None of them is "rewrite all six
-modules at once." All seven steps are complete in the v5.0.0-candidate
+modules at once." All seven steps are complete in the v1.0.0-candidate
 state: all six original modules ship on Fabric, NeoForge, and Forge, end-to-end
 validated through [`../examplemod/`](../examplemod/). TR-003 + TR-017
 together added a seventh subproject (the loader-neutral `common` module) and

@@ -8,7 +8,7 @@ sequencing stays coherent in one place.
 ## Trove status snapshot (2026-05-12)
 
 - **Scope (SPEC §1.1):** Fabric, NeoForge, and Forge are all first-class
-  v1 loader targets. v5.0.0 ships when all three axes are complete.
+  v1 loader targets. v1.0.0 ships when all three axes are complete.
 - **Phases 0–4 complete** (`[x]`) on the Fabric + NeoForge axis as of
   2026-05-07. The Forge axis port is the next implementation batch — see
   the workspace [`TASKS.md`](../claude-workdir/TASKS.md) "P5 – Trove
@@ -40,7 +40,7 @@ sequencing stays coherent in one place.
   Coexistence (SPEC §6.5) verified statically; runtime smoke is
   OpenGL-gated and lives in `scripts/maintainer-smoke.md`.
 
-## Out of scope for v5.0.0
+## Out of scope for v1.0.0
 
 Per SPEC §9: cross-loader integration testing in CI, RoundaLib → Trove
 migration guide for consumers, ABI-stability commitment across v5.x

@@ -2,7 +2,7 @@
 
 A shared library for Minecraft mods on **Minecraft 26.1+**, consumed as a binary JAR and folded into the consumer mod's namespace by [Allay](../allay/README.md)'s library-bundling pipeline. Trove is the successor to [RoundaLib](../roundalib/) — re-architected from scratch around official Mojang mappings, loader-agnostic public APIs, and binary-only consumption.
 
-> **Status:** v5.0.0-candidate. All six modules ship on Fabric, NeoForge, and Forge — eighteen `(module, loader)` artifacts plus a BOM, end-to-end validated through [`../examplemod/`](../examplemod/). Outstanding work tracked in the workspace [`TASKS.md`](../claude-workdir/TASKS.md) under `TR-NNN`.
+> **Status:** v1.0.0, pre-first-public-release. Every module ships on Fabric, NeoForge, and Forge — `core` per-loader, the rest loader-neutral — plus a BOM, end-to-end validated through [`../examplemod/`](../examplemod/). Outstanding work tracked in the workspace [`TASKS.md`](../claude-workdir/TASKS.md) under `TR-NNN`.
 
 ## Modules
 
@@ -44,7 +44,7 @@ plugins {
 
 allay {
   library {
-    version.set("5.0.0")    // pins trove-bom on troveBundle as a `platform`
+    version.set("1.0.0")    // pins trove-bom on troveBundle as a `platform`
     perLoader.set(true)     // resolves trove-{module} → trove-{loader}-{module}
   }
 }

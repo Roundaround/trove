@@ -1,7 +1,7 @@
 # Migrating from RoundaLib
 
 This guide walks a consumer mod through upgrading from legacy
-[**RoundaLib**](../roundalib/) to **Trove**, the v5.0.0 successor.
+[**RoundaLib**](../roundalib/) to **Trove**, the v1.0.0 successor.
 Both libraries cover the same feature surface — config management,
 observables, GUI primitives, networking, config-GUI screens — but
 the consumption shape, build plugin, and a small set of API contracts
@@ -100,7 +100,7 @@ Each maps to a different shape under Trove + Allay:
 -}
 +allay {
 +  library {
-+    version.set("5.0.0")   // pins trove-bom on troveBundle, so per-module deps stay version-less
++    version.set("1.0.0")   // pins trove-bom on troveBundle, so per-module deps stay version-less
 +    perLoader.set(true)    // resolves trove-{module} → trove-{loader}-{module} at resolution time
 +  }
 +}
@@ -167,7 +167,7 @@ referring to RoundaLib internals needs updating:
 The internal package hierarchies (`config.option`, `client.gui.layout.linear`, `observable`, …) carry over from RoundaLib unchanged — only the top-level `roundalib` → `trove` swap is required for the bulk of the rename.
 
 The class names and shapes inside each module are largely unchanged
-between RoundaLib v4.x and Trove v5.0.0 — the rename is mechanical
+between RoundaLib v4.x and Trove v1.0.0 — the rename is mechanical
 for the bulk of the API. A short list of *actual* breaking changes
 that need attention follows; for the full enumeration see
 [`SPEC.md` §8](SPEC.md).

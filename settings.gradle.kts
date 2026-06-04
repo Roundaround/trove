@@ -32,7 +32,7 @@ val perLoaderModules = listOf("core")
 
 // Loader-neutral modules (TR-003 + TR-017): publish one JAR each, no loader
 // axis. Bytecode is identical across loaders AND deps don't pin a loader axis.
-val loaderNeutralModules = listOf("common", "observables", "network", "config", "gui", "config-gui", "datagen")
+val loaderNeutralModules = listOf("common", "observables", "network", "config", "gui", "config-gui", "datagen", "gametest")
 
 // Trove SPEC §1.1: Fabric, NeoForge, and Forge are all first-class v1 loader
 // targets. The root build.gradle.kts BOM-constraint loops must stay in sync

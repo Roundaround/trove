@@ -2,6 +2,8 @@ package me.roundaround.trove.fabric;
 
 import me.roundaround.allay.api.Entrypoint;
 import me.roundaround.trove.env.Env;
+import me.roundaround.trove.event.GameTestBootstrap;
+import me.roundaround.trove.event.ServerLifecycle;
 import me.roundaround.trove.fabric.client.FabricHudBridge;
 import me.roundaround.trove.fabric.client.FabricKeyBindingsBridge;
 import me.roundaround.trove.fabric.network.FabricNetworkingBridge;
@@ -11,6 +13,7 @@ import me.roundaround.trove.resource.BuiltinResourcePack;
 import me.roundaround.trove.util.PathAccessor;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.loader.api.FabricLoader;
 
 // Trove SPEC §5.1: Fabric-side core bootstrap. Registers the loader-neutral
@@ -39,6 +42,15 @@ public final class TroveFabricEntrypoint implements ModInitializer {
         if (envType == EnvType.CLIENT) {
             FabricHudBridge.register();
         }
+
+        // Server-started signal for the game-test harness (TR-024). fabric-api's
+        // ServerLifecycleEvents is already a core/fabric dep (FabricPathAccessor
+        // uses SERVER_STOPPED).
+        ServerLifecycleEvents.SERVER_STARTED.register(ServerLifecycle::dispatchServerStarted);
+
+        // Kick off the trove-gametest runtime when -Dtrove.gametest.run is set
+        // (inert otherwise).
+        GameTestBootstrap.maybeStart();
     }
 
     public static FabricPathAccessor pathAccessor() {

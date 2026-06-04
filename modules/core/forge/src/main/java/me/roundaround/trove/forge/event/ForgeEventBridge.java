@@ -3,11 +3,13 @@ package me.roundaround.trove.forge.event;
 import me.roundaround.trove.event.ClientLifecycle;
 import me.roundaround.trove.event.ScreenInput;
 import me.roundaround.trove.event.ScreenLifecycle;
+import me.roundaround.trove.event.ServerLifecycle;
 import me.roundaround.trove.forge.util.ForgePathAccessor;
 import net.minecraftforge.client.event.ScreenEvent;
 import net.minecraftforge.event.GameShuttingDownEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.server.ServerAboutToStartEvent;
+import net.minecraftforge.event.server.ServerStartedEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
 
 import java.util.function.Predicate;
@@ -42,6 +44,8 @@ public final class ForgeEventBridge {
 
         ServerAboutToStartEvent.BUS.addListener(
                 event -> this.pathAccessor.onServerStarting(event.getServer()));
+        ServerStartedEvent.BUS.addListener(
+                event -> ServerLifecycle.dispatchServerStarted(event.getServer()));
         ServerStoppedEvent.BUS.addListener(
                 event -> this.pathAccessor.onServerStopped());
     }

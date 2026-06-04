@@ -2,6 +2,7 @@ package me.roundaround.trove.forge;
 
 import me.roundaround.trove.env.Env;
 import me.roundaround.trove.event.ClientLifecycle;
+import me.roundaround.trove.event.GameTestBootstrap;
 import me.roundaround.trove.forge.client.ForgeHudBridge;
 import me.roundaround.trove.forge.client.ForgeKeyBindingsBridge;
 import me.roundaround.trove.forge.event.ForgeEventBridge;
@@ -48,5 +49,11 @@ public final class TroveForge {
         // only on CLIENT.
         FMLClientSetupEvent.getBus(context.getModBusGroup())
                 .addListener(event -> ClientLifecycle.dispatchStart());
+
+        // Server-started signal for the game-test harness (TR-024) is dispatched
+        // on the game bus by ForgeEventBridge; here we only kick off the
+        // trove-gametest runtime when -Dtrove.gametest.run is set (inert
+        // otherwise).
+        GameTestBootstrap.maybeStart();
     }
 }

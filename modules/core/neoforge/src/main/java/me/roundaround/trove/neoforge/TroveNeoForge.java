@@ -2,6 +2,7 @@ package me.roundaround.trove.neoforge;
 
 import me.roundaround.trove.env.Env;
 import me.roundaround.trove.event.ClientLifecycle;
+import me.roundaround.trove.event.GameTestBootstrap;
 import me.roundaround.trove.neoforge.client.NeoForgeHudBridge;
 import me.roundaround.trove.neoforge.client.NeoForgeKeyBindingsBridge;
 import me.roundaround.trove.neoforge.event.NeoForgeEventBridge;
@@ -46,5 +47,11 @@ public final class TroveNeoForge {
         NeoForgeHudBridge.register(modBus);
 
         modBus.addListener(FMLClientSetupEvent.class, event -> ClientLifecycle.dispatchStart());
+
+        // Server-started signal for the game-test harness (TR-024). The
+        // ServerStarted dispatch is registered on the game bus by
+        // NeoForgeEventBridge; here we only kick off the trove-gametest runtime
+        // when -Dtrove.gametest.run is set (inert otherwise).
+        GameTestBootstrap.maybeStart();
     }
 }

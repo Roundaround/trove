@@ -155,7 +155,7 @@ trove/
       src/main/java/…            # Env, Trove, LoggerOutputStream, PathAccessor interface,
                                  #   event interfaces, BundleInfo stub
       src/main/resources/…
-    {loader-neutral-module}/     # observables, network, config, gui, config-gui
+    {loader-neutral-module}/     # observables, network, config, gui, config-gui, datagen, gametest
       build.gradle.kts           # applies me.roundaround.allay, configureForLoaderNeutralLibrary()
       src/main/java/…            # the module's source — no fabric/neoforge/forge subdirs
       src/main/resources/…       # gui ships trove-gui.mixins.json at the JAR root;
@@ -195,11 +195,29 @@ Two scales of "common" coexist intentionally:
 The two share a word but operate at different scales — the workspace `common`
 is a published artifact; the per-module `common` is a source-merge convention.
 
-The seven subprojects after TR-003 + TR-017 are:
+The subprojects after TR-003 + TR-017 (plus the later loader-neutral `datagen`
+and `gametest` modules) are:
 
 - **Loader-neutral (one JAR each):** `common`, `observables`, `network`,
-  `config`, `gui`, `config-gui`.
+  `config`, `gui`, `config-gui`, `datagen`, `gametest`.
 - **Per-loader (three JARs each):** `core` only.
+
+The **`gametest`** module (TR-024) is the runtime counterpart to Allay's
+game-test build infra (Allay SPEC §5.22). It provides the loader-neutral
+client-test driver (`ClientTestContext` — a dedicated test thread marshaling onto
+the render thread via `Minecraft#execute`, with tick/condition/screen waits built
+on `ClientLifecycle.onTick`; `ClientWorld` — look / move / mine / place / glide /
+command / stat-assert helpers; `TestWorldBuilder`; `clickButton(index|label)`),
+the `ClientGameTest` contract + `ClientTestRunner` (runs the discovered tests on
+the test thread, writes JUnit-XML, exits with a pass/fail code), and the headless
+`ServerTestRunner` + `TroveGameTestHelper` over vanilla's `GameTestServer`.
+Startup is reflective: trove-core's per-loader bootstrap calls
+`GameTestBootstrap.maybeStart()` (in `trove-common`), which is inert unless
+`-Dtrove.gametest.run=true` is set, then loads `GameTestLauncher` from this
+module. Consumers declare it on `gametestImplementation`, never `libBundle`, so it
+never ships in the mod jar. A small `ServerLifecycle` surface was added to
+`trove-common` (wired in all three `core` loaders) to give the server runner a
+"server started" trigger.
 
 ### 3.2. Why a workspace-wide `common` artifact (and not per-module common JARs)
 

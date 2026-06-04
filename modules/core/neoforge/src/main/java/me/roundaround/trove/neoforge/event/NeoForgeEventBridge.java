@@ -3,6 +3,7 @@ package me.roundaround.trove.neoforge.event;
 import me.roundaround.trove.event.ClientLifecycle;
 import me.roundaround.trove.event.ScreenInput;
 import me.roundaround.trove.event.ScreenLifecycle;
+import me.roundaround.trove.event.ServerLifecycle;
 import me.roundaround.trove.neoforge.util.NeoForgePathAccessor;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -11,6 +12,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.event.GameShuttingDownEvent;
 import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 
 // Trove SPEC §5.1: NeoForge-side event bridge. Subscribes to NeoForge's
@@ -32,6 +34,8 @@ public final class NeoForgeEventBridge {
                 event -> ScreenLifecycle.dispatchAfterInit(event.getScreen()));
         gameBus.addListener(ServerAboutToStartEvent.class,
                 event -> this.pathAccessor.onServerStarting(event.getServer()));
+        gameBus.addListener(ServerStartedEvent.class,
+                event -> ServerLifecycle.dispatchServerStarted(event.getServer()));
         gameBus.addListener(ServerStoppedEvent.class,
                 event -> this.pathAccessor.onServerStopped());
     }

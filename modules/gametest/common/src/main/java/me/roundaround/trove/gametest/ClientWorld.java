@@ -286,6 +286,14 @@ public final class ClientWorld implements AutoCloseable {
         return new ClientMenu(context);
     }
 
+    /**
+     * A {@link ClientMenu} handle over whatever container menu is currently open — e.g. the player
+     * inventory after pressing the inventory key, or any screen not opened via {@link #openMenu}.
+     */
+    public ClientMenu menu() {
+        return new ClientMenu(context);
+    }
+
     /** Attack {@code target} once (server-authoritative) and swing the main hand. */
     public void attack(Entity target) {
         context.runOnClient(mc -> {

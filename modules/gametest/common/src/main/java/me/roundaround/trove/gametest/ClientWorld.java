@@ -4,15 +4,24 @@ import com.mojang.blaze3d.platform.InputConstants;
 import me.roundaround.trove.mixin.KeyMappingAccessor;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stat;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -265,6 +274,48 @@ public final class ClientWorld implements AutoCloseable {
         context.waitTick();
     }
 
+    /**
+     * Right-click the block at {@code pos} to open its menu, wait until the matching
+     * {@link AbstractContainerScreen} is up, and return a {@link ClientMenu} driver
+     * for it. The block must carry a menu (anvil, enchanting table, chest, …) and the
+     * held item must not suppress the open (use an empty hand or a non-placeable item).
+     */
+    public ClientMenu openMenu(BlockPos pos, Class<? extends AbstractContainerScreen<?>> screenClass) {
+        useItemOn(pos);
+        context.waitForScreen(screenClass);
+        return new ClientMenu(context);
+    }
+
+    /** Attack {@code target} once (server-authoritative) and swing the main hand. */
+    public void attack(Entity target) {
+        context.runOnClient(mc -> {
+            LocalPlayer player = requirePlayer(mc);
+            mc.gameMode.attack(player, target);
+            player.swing(InteractionHand.MAIN_HAND);
+        });
+        context.waitTick();
+    }
+
+    /**
+     * Attack whatever entity the crosshair is currently on — look at it first with
+     * {@link #lookAt} or a {@code look*} helper. Returns {@code false} if nothing is
+     * targeted (so a caller can re-aim and retry), {@code true} once a hit is dealt.
+     */
+    public boolean attackLookedAtEntity() {
+        boolean hit = context.computeOnClient(mc -> {
+            Entity target = mc.crosshairPickEntity;
+            if (target == null) {
+                return false;
+            }
+            LocalPlayer player = requirePlayer(mc);
+            mc.gameMode.attack(player, target);
+            player.swing(InteractionHand.MAIN_HAND);
+            return true;
+        });
+        context.waitTick();
+        return hit;
+    }
+
     // ------------------------------------------------------------------
     // Elytra
     // ------------------------------------------------------------------
@@ -361,6 +412,20 @@ public final class ClientWorld implements AutoCloseable {
         }
     }
 
+    /** Run {@code action} against the authoritative first server player, on the server thread. */
+    public void runOnServerPlayer(Consumer<ServerPlayer> action) {
+        runOnServer(server -> action.accept(firstPlayer(server)));
+    }
+
+    /** Compute a value from the authoritative first server player, on the server thread. */
+    public <T> T computeOnServerPlayer(Function<ServerPlayer, T> fn) {
+        Object[] box = new Object[1];
+        runOnServer(server -> box[0] = fn.apply(firstPlayer(server)));
+        @SuppressWarnings("unchecked")
+        T result = (T) box[0];
+        return result;
+    }
+
     /** The current value of {@code stat} on the authoritative server-side player. */
     public int getStat(Stat<?> stat) {
         int[] box = new int[1];
@@ -403,6 +468,91 @@ public final class ClientWorld implements AutoCloseable {
         return context.computeOnClient(mc -> requirePlayer(mc).blockPosition());
     }
 
+    // ------------------------------------------------------------------
+    // Player vitals + effects — mutate the authoritative ServerPlayer so
+    // natural-damage and effect-driven stats can be set up deterministically.
+    // Setters run on the server thread; doing them client-side would be
+    // overwritten on the next server tick.
+    // ------------------------------------------------------------------
+
+    /** Set the player's health (vanilla clamps to max health). Drop to ~1 to make the next natural hit lethal. */
+    public void setHealth(float health) {
+        runOnServerPlayer(player -> player.setHealth(health));
+    }
+
+    public float getHealth() {
+        return computeOnServerPlayer(ServerPlayer::getHealth);
+    }
+
+    /** Set the food level (0–20); set to 0 to begin starving. */
+    public void setFood(int food) {
+        runOnServerPlayer(player -> player.getFoodData().setFoodLevel(food));
+    }
+
+    public void setSaturation(float saturation) {
+        runOnServerPlayer(player -> player.getFoodData().setSaturation(saturation));
+    }
+
+    public int getFood() {
+        return computeOnServerPlayer(player -> player.getFoodData().getFoodLevel());
+    }
+
+    /** Set remaining air (max 300); set to 0 to start drowning immediately. */
+    public void setAir(int air) {
+        runOnServerPlayer(player -> player.setAirSupply(air));
+    }
+
+    public int getAir() {
+        return computeOnServerPlayer(ServerPlayer::getAirSupply);
+    }
+
+    /** Set accumulated freeze ticks; the player is fully frozen at 140. */
+    public void setFrozenTicks(int ticks) {
+        runOnServerPlayer(player -> player.setTicksFrozen(ticks));
+    }
+
+    public int getFrozenTicks() {
+        return computeOnServerPlayer(ServerPlayer::getTicksFrozen);
+    }
+
+    /** Set remaining fire ticks (the player burns for this many ticks). */
+    public void setOnFireTicks(int ticks) {
+        runOnServerPlayer(player -> player.setRemainingFireTicks(ticks));
+    }
+
+    /**
+     * Apply an <em>ambient</em> mob effect — the kind a beacon grants — to the server
+     * player. Unlike the {@code /effect} command (which grants non-ambient effects),
+     * this sets the ambient flag, so stats that key off
+     * {@code MobEffectInstance#isAmbient()} (e.g. beacon time) fire without building a
+     * beacon. {@code effectId} is a namespaced id, e.g. {@code "minecraft:regeneration"}.
+     */
+    public void ambientEffect(String effectId, int seconds, int amplifier) {
+        runOnServerPlayer(player -> {
+            Holder<MobEffect> effect = BuiltInRegistries.MOB_EFFECT.get(Identifier.parse(effectId))
+                    .orElseThrow(() -> new GameTestAssertionException("unknown mob effect: " + effectId));
+            player.addEffect(new MobEffectInstance(effect, seconds * 20, amplifier, true, true));
+        });
+    }
+
+    // ------------------------------------------------------------------
+    // Dimension
+    // ------------------------------------------------------------------
+
+    /** The client player's current dimension (e.g. {@link Level#OVERWORLD}, {@link Level#NETHER}). */
+    public ResourceKey<Level> dimension() {
+        return context.computeOnClient(mc -> requirePlayer(mc).level().dimension());
+    }
+
+    /**
+     * Block until the client player is in {@code key} — i.e. a portal teleport has
+     * completed — or the timeout elapses (then fails). Build/enter the portal with the
+     * command + interaction helpers first, then wait on the destination dimension.
+     */
+    public void waitForDimension(ResourceKey<Level> key, int timeout) {
+        context.waitFor(mc -> mc.player != null && mc.player.level().dimension().equals(key), timeout);
+    }
+
     @Override
     public void close() {
         // Disconnect back to the title screen so the next test starts clean.
@@ -434,7 +584,7 @@ public final class ClientWorld implements AutoCloseable {
         return server.getPlayerList().getPlayers().get(0);
     }
 
-    private static LocalPlayer requirePlayer(Minecraft mc) {
+    static LocalPlayer requirePlayer(Minecraft mc) {
         if (mc.player == null) {
             throw new GameTestAssertionException("no client player");
         }

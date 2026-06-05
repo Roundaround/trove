@@ -4,7 +4,9 @@ package me.roundaround.trove.gametest;
  * A single end-to-end client game test. A consumer marks the implementing class
  * with Allay's {@code @ClientGameTest} (so the build-time scan discovers it and
  * the {@code runClientTest} launch passes its FQN to the runner) and implements
- * {@link #runTest(ClientTestContext)} with the test body.
+ * {@link #runTest(ClientTestContext)} with the test body. The marker annotation
+ * and this interface are intentionally separate names so a consumer can write
+ * {@code @ClientGameTest class Foo implements ClientTest} without a clash.
  *
  * <p>The body runs on a dedicated <em>test thread</em>, never the client render
  * thread. Every action on {@link ClientTestContext} / {@link ClientWorld} that
@@ -17,6 +19,6 @@ package me.roundaround.trove.gametest;
  * instantiates them reflectively by the FQN the scan recorded).
  */
 @FunctionalInterface
-public interface ClientGameTest {
+public interface ClientTest {
     void runTest(ClientTestContext context) throws Throwable;
 }

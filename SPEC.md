@@ -208,7 +208,7 @@ client-test driver (`ClientTestContext` — a dedicated test thread marshaling o
 the render thread via `Minecraft#execute`, with tick/condition/screen waits built
 on `ClientLifecycle.onTick`; `ClientWorld` — look / move / mine / place / glide /
 command / stat-assert helpers; `TestWorldBuilder`; `clickButton(index|label)`),
-the `ClientGameTest` contract + `ClientTestRunner` (runs the discovered tests on
+the `ClientTest` contract + `ClientTestRunner` (runs the discovered tests on
 the test thread, writes JUnit-XML, exits with a pass/fail code), and the headless
 `ServerTestRunner` + `TroveGameTestHelper` over vanilla's `GameTestServer`.
 Startup is reflective: trove-core's per-loader bootstrap calls

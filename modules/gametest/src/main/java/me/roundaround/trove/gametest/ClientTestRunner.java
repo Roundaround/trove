@@ -6,7 +6,7 @@ import net.minecraft.network.chat.Component;
 import java.nio.file.Path;
 
 /**
- * Runs the discovered {@link ClientGameTest} classes on a dedicated test thread.
+ * Runs the discovered {@link ClientTest} classes on a dedicated test thread.
  * Armed by {@link GameTestLauncher} on {@code ClientLifecycle.onStart} (so it
  * fires once, on the render thread, when the client reaches the title screen);
  * it immediately hands off to a background thread so the render thread is never
@@ -45,7 +45,7 @@ final class ClientTestRunner {
             long start = monotonicMs();
             System.out.println("[trove-gametest] >>> " + fqn);
             try {
-                ClientGameTest test = instantiate(fqn);
+                ClientTest test = instantiate(fqn);
                 test.runTest(context);
                 report.pass(fqn, monotonicMs() - start);
                 System.out.println("[trove-gametest] PASS " + fqn);
@@ -70,12 +70,12 @@ final class ClientTestRunner {
         }
     }
 
-    private static ClientGameTest instantiate(String fqn) throws ReflectiveOperationException {
+    private static ClientTest instantiate(String fqn) throws ReflectiveOperationException {
         Class<?> clazz = Class.forName(fqn);
         Object instance = clazz.getDeclaredConstructor().newInstance();
-        if (!(instance instanceof ClientGameTest test)) {
-            throw new GameTestAssertionException(fqn + " is @ClientGameTest but does not implement "
-                    + ClientGameTest.class.getName());
+        if (!(instance instanceof ClientTest test)) {
+            throw new GameTestAssertionException(fqn + " is @ClientTest but does not implement "
+                    + ClientTest.class.getName());
         }
         return test;
     }

@@ -1,5 +1,7 @@
 package me.roundaround.trove.gametest;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import me.roundaround.trove.mixin.KeyMappingAccessor;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
@@ -123,9 +125,27 @@ public final class ClientWorld implements AutoCloseable {
         context.waitTick();
     }
 
-    /** Tap {@code mapping} for a single tick. */
+    /** Tap {@code mapping} for a single tick (drives poll-based bindings, e.g. movement). */
     public void pressKey(Function<Minecraft, KeyMapping> mapping) {
         holdKey(mapping, 1);
+    }
+
+    /**
+     * Register a single synthetic "click" on {@code mapping}'s bound key — the
+     * primitive {@code Minecraft#handleKeybinds} consumes via {@code consumeClick()}.
+     * Use this (not {@link #pressKey}) for click-based bindings like toggle
+     * perspective, open inventory, swap hands, etc., whose handlers poll click
+     * counts rather than the held state.
+     */
+    public void clickKey(Function<Minecraft, KeyMapping> mapping) {
+        context.runOnClient(mc -> {
+            KeyMapping km = mapping.apply(mc);
+            InputConstants.Key key = ((KeyMappingAccessor) (Object) km).trove$getKey();
+            if (key != null && !key.equals(InputConstants.UNKNOWN)) {
+                KeyMapping.click(key);
+            }
+        });
+        context.waitTicks(2);
     }
 
     public void moveForward(int ticks) {

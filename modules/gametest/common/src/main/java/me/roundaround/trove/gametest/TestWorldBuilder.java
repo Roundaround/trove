@@ -1,19 +1,31 @@
 package me.roundaround.trove.gametest;
 
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+
+import java.util.concurrent.atomic.AtomicInteger;
+
 /**
  * Fluent entry to a throwaway single-player test world. Obtained from
  * {@link ClientTestContext#worldBuilder()}.
  *
- * <p>Version-stability note: rather than reproduce the (version-sensitive)
- * world-generation API, {@link #create()} expects the {@code runClientTest}
- * launch to bring the client up into a single-player world — Allay's dev-world
- * preparation plus a quick-play launch arg, or a maintainer-seeded {@code run/
- * saves/} world. The builder waits for that world to finish loading, then
- * applies the requested game mode / time / cheats through commands and hands
- * back a {@link ClientWorld}. (Programmatic fresh-world generation is tracked as
- * a follow-up; it would slot in behind this same API.)
+ * <p>{@link #create()} brings the world up itself — it drives the same
+ * {@code WorldOpenFlows#createFreshLevel} flow the vanilla "Create New World"
+ * button uses to generate a fresh, flat, cheats-enabled single-player world
+ * headlessly (so the harness is hermetic: no maintainer-seeded {@code run/saves/}
+ * world and no quick-play launch arg are required). If the launch somehow already
+ * brought a world up, that one is reused instead. The builder then waits for the
+ * world to finish loading, applies the requested game mode / time / cheats
+ * through commands, and hands back a {@link ClientWorld}.
  */
 public final class TestWorldBuilder {
+    /** Per-creation sequence, combined with a wall-clock stamp for a collision-free level folder name. */
+    private static final AtomicInteger WORLD_SEQ = new AtomicInteger();
+
     private final ClientTestContext context;
 
     private String gameMode = "creative";
@@ -63,12 +75,21 @@ public final class TestWorldBuilder {
     }
 
     /**
-     * Wait for the single-player world to finish loading (level + player +
-     * integrated server present), apply the configured rules via commands, then
-     * return the in-world driver. Fails the test if no world loads within the
-     * timeout — see the class note on the dev-world expectation.
+     * Create (or reuse) a fresh single-player world, wait for it to finish
+     * loading (level + player + integrated server present), apply the configured
+     * rules via commands, then return the in-world driver. Fails the test if no
+     * world loads within the timeout.
      */
     public ClientWorld create() {
+        // The runClientTest launch boots only to the title screen, so bring a
+        // world up ourselves (unless one is already loaded) via the same flow the
+        // "Create New World" button uses.
+        boolean worldLoaded = context.computeOnClient(mc ->
+                mc.level != null && mc.getSingleplayerServer() != null);
+        if (!worldLoaded) {
+            createFreshWorld();
+        }
+
         context.waitFor(mc -> mc.level != null
                 && mc.player != null
                 && mc.getSingleplayerServer() != null, loadTimeoutTicks);
@@ -88,5 +109,36 @@ public final class TestWorldBuilder {
         world.runCommand("gamemode " + gameMode);
         context.waitTicks(2);
         return world;
+    }
+
+    /**
+     * Create and join a fresh, flat, cheats-enabled single-player world
+     * headlessly, driving the same
+     * {@link net.minecraft.client.gui.screens.worldselection.WorldOpenFlows#createFreshLevel}
+     * call the vanilla "Create New World" button makes. Runs on the render
+     * thread and returns as soon as world creation is kicked off; {@link #create()}'s
+     * {@code waitFor} then blocks until the world is actually loaded.
+     *
+     * <p>Flat preset with a fixed seed for determinism; {@code allowCommands}
+     * (cheats) is enabled because every {@link ClientWorld} action runs through
+     * {@code /} commands. The level folder name carries a wall-clock stamp + a
+     * sequence so repeated runs never collide on an existing save (the {@code run/}
+     * dir is throwaway).
+     */
+    private void createFreshWorld() {
+        GameType type = "creative".equals(gameMode) ? GameType.CREATIVE : GameType.SURVIVAL;
+        String levelName = "trove-gametest-" + System.currentTimeMillis()
+                + "-" + WORLD_SEQ.incrementAndGet();
+        context.runOnClient(mc -> {
+            LevelSettings settings = new LevelSettings(
+                    levelName,
+                    type,
+                    new LevelSettings.DifficultySettings(Difficulty.NORMAL, false, false),
+                    true,
+                    WorldDataConfiguration.DEFAULT);
+            WorldOptions options = new WorldOptions(0L, false, false);
+            mc.createWorldOpenFlows().createFreshLevel(
+                    levelName, settings, options, WorldPresets::createFlatWorldDimensions, mc.screen);
+        });
     }
 }

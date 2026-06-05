@@ -207,7 +207,11 @@ counterpart to Allay's game-test build infra (Allay SPEC §5.22). It provides th
 client-test driver (`ClientTestContext` — a dedicated test thread marshaling onto
 the render thread via `Minecraft#execute`, with tick/condition/screen waits built
 on `ClientLifecycle.onTick`; `ClientWorld` — look / move / mine / place / glide /
-command / stat-assert helpers; `TestWorldBuilder`; `clickButton(index|label)`),
+command / stat-assert helpers; `TestWorldBuilder` — brings a world up itself,
+creating a fresh, flat, cheats-enabled single-player world headlessly via
+`WorldOpenFlows#createFreshLevel` (the "Create New World" flow), so the harness is
+hermetic — no maintainer-seeded `run/saves/` world or quick-play launch arg needed;
+`clickButton(index|label)`),
 the `ClientTest` contract + `ClientTestRunner` (runs the discovered tests on
 the test thread, writes JUnit-XML, exits with a pass/fail code), and the headless
 `ServerTestRunner` + `TroveGameTestHelper` over vanilla's `GameTestServer`. Those

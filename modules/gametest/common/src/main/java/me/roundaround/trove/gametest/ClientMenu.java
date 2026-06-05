@@ -44,6 +44,11 @@ public final class ClientMenu {
         return findSlot(stack -> stack.getItem() == target);
     }
 
+    /** Index of the first slot holding {@code item}, or -1 if none. */
+    public int findSlot(Item item) {
+        return findSlot(stack -> stack.getItem() == item);
+    }
+
     /** Index of the first slot whose stack matches {@code predicate}, or -1 if none. */
     public int findSlot(Predicate<ItemStack> predicate) {
         return context.computeOnClient(mc -> {

@@ -7,6 +7,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
@@ -21,8 +22,13 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -480,6 +486,62 @@ public final class ClientWorld implements AutoCloseable {
                 + to.getX() + " " + to.getY() + " " + to.getZ() + " " + blockId);
     }
 
+    /** Summon {@code type} centred on {@code pos}. */
+    public void summon(EntityType<?> type, BlockPos pos) {
+        summon(idOf(type), pos);
+    }
+
+    /** Summon {@code type} centred on {@code pos} with SNBT {@code nbt} (e.g. "{NoAI:1b}"). */
+    public void summon(EntityType<?> type, BlockPos pos, String nbt) {
+        summon(idOf(type), pos, nbt);
+    }
+
+    /** Replace the player's main-hand item with one {@code item}. */
+    public void setMainHandItem(Item item) { setMainHandItem(idOf(item)); }
+
+    /** Replace the player's main-hand item with {@code count} of {@code item}. */
+    public void setMainHandItem(Item item, int count) { setMainHandItem(idOf(item), count); }
+
+    /**
+     * Replace the player's main-hand item with {@code stack} — set directly (as a copy) on the
+     * authoritative server player, so component-laden stacks (damage, enchantments, …) need no
+     * command-string encoding. Build the stack server-side (e.g. inside {@link #computeOnServerPlayer})
+     * when it carries dynamic-registry data such as enchantments, so the holders resolve correctly.
+     */
+    public void setMainHandItem(ItemStack stack) {
+        runOnServerPlayer(player -> player.setItemInHand(InteractionHand.MAIN_HAND, stack.copy()));
+    }
+
+    /** Replace the player's off-hand item with one {@code item}. */
+    public void setOffHandItem(Item item) { setOffHandItem(idOf(item)); }
+
+    /** Replace the player's off-hand item with {@code count} of {@code item}. */
+    public void setOffHandItem(Item item, int count) { setOffHandItem(idOf(item), count); }
+
+    /** Replace the item in {@code slot} (a hand or an armor slot) with one {@code item}. */
+    public void setEquipment(EquipmentSlot slot, Item item) { setEquipment(slot, idOf(item)); }
+
+    /** Replace the item in {@code slot} (a hand or an armor slot) with {@code count} of {@code item}. */
+    public void setEquipment(EquipmentSlot slot, Item item, int count) { setEquipment(slot, idOf(item), count); }
+
+    /** Fill the inclusive region from {@code from} to {@code to} with {@code block}. */
+    public void fill(BlockPos from, BlockPos to, Block block) { fill(from, to, idOf(block)); }
+
+    /** Give the player one {@code item}. */
+    public void give(Item item) { give(idOf(item)); }
+
+    /** Give the player {@code count} of {@code item}. */
+    public void give(Item item, int count) { give(idOf(item), count); }
+
+    /** Set the block at {@code pos} to {@code block}. */
+    public void setBlock(BlockPos pos, Block block) { setBlock(pos, idOf(block)); }
+
+    /** Set the block at {@code pos} to {@code state} — a block with specific state properties. */
+    public void setBlock(BlockPos pos, BlockState state) { setBlock(pos, idOf(state)); }
+
+    /** Fill the inclusive region from {@code from} to {@code to} with {@code state}. */
+    public void fill(BlockPos from, BlockPos to, BlockState state) { fill(from, to, idOf(state)); }
+
     // ------------------------------------------------------------------
     // Server-thread access + stat assertions (authoritative server side)
     // ------------------------------------------------------------------
@@ -685,6 +747,22 @@ public final class ClientWorld implements AutoCloseable {
             case SADDLE -> "saddle";
             default -> "armor." + slot.getName();
         };
+    }
+
+    private static String idOf(EntityType<?> type) {
+        return BuiltInRegistries.ENTITY_TYPE.getKey(type).toString();
+    }
+
+    private static String idOf(Item item) {
+        return BuiltInRegistries.ITEM.getKey(item).toString();
+    }
+
+    private static String idOf(Block block) {
+        return BuiltInRegistries.BLOCK.getKey(block).toString();
+    }
+
+    private static String idOf(BlockState state) {
+        return BlockStateParser.serialize(state);
     }
 
     private static ServerPlayer firstPlayer(MinecraftServer server) {

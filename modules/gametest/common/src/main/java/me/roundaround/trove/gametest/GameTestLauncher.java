@@ -10,7 +10,7 @@ import java.util.List;
  * Entry point called directly by each loader's gametest entrypoint
  * (trove-{loader}-gametest) at mod construction (AL-051 / TR-026 — formerly a
  * reflective hop from trove-core's {@code GameTestBootstrap}). A no-op unless
- * {@code -Dtrove.gametest.run=true} is set (Allay's runClientTest / runGameTest
+ * {@code -Dtrove.gametest.run=true} is set (Allay's runClientGameTests / runServerGameTests
  * tasks set it); when armed it reads the {@code trove.gametest.*} system-property
  * contract and arms the right runner:
  *
@@ -38,7 +38,7 @@ public final class GameTestLauncher {
      * construction — which is before {@code ClientLifecycle.onStart} /
      * {@code ServerLifecycle.onServerStarted} dispatch, so the runner subscribes
      * in time. Self-guarded: a no-op unless {@code -Dtrove.gametest.run=true}
-     * is set (Allay's runClientTest / runGameTest set it), and idempotent per
+     * is set (Allay's runClientGameTests / runServerGameTests set it), and idempotent per
      * JVM via {@link #started} so a stray classpath presence or a second mod
      * construct never double-arms. (This gate used to live in trove-core's
      * reflective {@code GameTestBootstrap.maybeStart()}, removed under

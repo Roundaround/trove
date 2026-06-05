@@ -3,7 +3,7 @@
   "id": "trovegametest",
   "version": "1.0.0+26.1",
   "name": "Trove Game-Test Harness (Fabric)",
-  "description": "Test-only mod that arms the trove-gametest client/server runner when -Dtrove.gametest.run is set. Never shipped; Allay's runClientTest / runGameTest relocate it into the consumer namespace and stage it into run/mods.",
+  "description": "Test-only mod that arms the trove-gametest client/server runner when -Dtrove.gametest.run is set. Never shipped; Allay's runClientGameTests / runServerGameTests relocate it into the consumer namespace and stage it into run/mods.",
   "license": "MIT",
   "environment": "*",
   "entrypoints": {

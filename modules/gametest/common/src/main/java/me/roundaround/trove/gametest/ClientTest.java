@@ -3,7 +3,7 @@ package me.roundaround.trove.gametest;
 /**
  * A single end-to-end client game test. A consumer marks the implementing class
  * with Allay's {@code @ClientGameTest} (so the build-time scan discovers it and
- * the {@code runClientTest} launch passes its FQN to the runner) and implements
+ * the {@code runClientGameTests} launch passes its FQN to the runner) and implements
  * {@link #runTest(ClientTestContext)} with the test body. The marker annotation
  * and this interface are intentionally separate names so a consumer can write
  * {@code @ClientGameTest class Foo implements ClientTest} without a clash.

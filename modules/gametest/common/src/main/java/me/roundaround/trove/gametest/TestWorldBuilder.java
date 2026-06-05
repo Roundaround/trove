@@ -81,7 +81,7 @@ public final class TestWorldBuilder {
      * world loads within the timeout.
      */
     public ClientWorld create() {
-        // The runClientTest launch boots only to the title screen, so bring a
+        // The runClientGameTests launch boots only to the title screen, so bring a
         // world up ourselves (unless one is already loaded) via the same flow the
         // "Create New World" button uses.
         boolean worldLoaded = context.computeOnClient(mc ->

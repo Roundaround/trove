@@ -15,7 +15,12 @@ public abstract class MinecraftMixin {
         ClientLifecycle.dispatchStart();
     }
 
-    @Inject(method = "handleKeybinds", at = @At("HEAD"))
+    // Hook the top-level client tick, NOT handleKeybinds: handleKeybinds only
+    // runs while a level is loaded, so dispatching from it starves onTick at the
+    // title screen (between/after tests) — every tick-based wait then blocks to
+    // its deadline. Minecraft#tick runs every client tick regardless of level,
+    // matching the NeoForge/Forge ClientTickEvent.Post bridges.
+    @Inject(method = "tick", at = @At("HEAD"))
     private void trove$onTick(CallbackInfo ci) {
         ClientLifecycle.dispatchTick();
     }

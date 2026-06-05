@@ -21,6 +21,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
@@ -441,6 +442,44 @@ public final class ClientWorld implements AutoCloseable {
         runCommand("effect give @s " + effectId + " " + seconds + " " + amplifier);
     }
 
+    /** Summon {@code entityId} centred on {@code pos} (x/z centred, feet at the block's Y). */
+    public void summon(String entityId, BlockPos pos) {
+        runCommand("summon " + entityId + " " + (pos.getX() + 0.5) + " " + pos.getY() + " " + (pos.getZ() + 0.5));
+    }
+
+    /** Summon {@code entityId} centred on {@code pos} with SNBT {@code nbt} (e.g. "{NoAI:1b}"). */
+    public void summon(String entityId, BlockPos pos, String nbt) {
+        runCommand("summon " + entityId + " " + (pos.getX() + 0.5) + " " + pos.getY() + " " + (pos.getZ() + 0.5) + " " + nbt);
+    }
+
+    /** Replace the player's main-hand item with one {@code itemId}. */
+    public void setMainHandItem(String itemId) { setEquipment(EquipmentSlot.MAINHAND, itemId); }
+
+    /** Replace the player's main-hand item with {@code count} of {@code itemId}. */
+    public void setMainHandItem(String itemId, int count) { setEquipment(EquipmentSlot.MAINHAND, itemId, count); }
+
+    /** Replace the player's off-hand item with one {@code itemId}. */
+    public void setOffHandItem(String itemId) { setEquipment(EquipmentSlot.OFFHAND, itemId); }
+
+    /** Replace the player's off-hand item with {@code count} of {@code itemId}. */
+    public void setOffHandItem(String itemId, int count) { setEquipment(EquipmentSlot.OFFHAND, itemId, count); }
+
+    /** Replace the item in {@code slot} (a hand or an armor slot) with one {@code itemId}. */
+    public void setEquipment(EquipmentSlot slot, String itemId) {
+        runCommand("item replace entity @s " + slotPath(slot) + " with " + itemId);
+    }
+
+    /** Replace the item in {@code slot} (a hand or an armor slot) with {@code count} of {@code itemId}. */
+    public void setEquipment(EquipmentSlot slot, String itemId, int count) {
+        runCommand("item replace entity @s " + slotPath(slot) + " with " + itemId + " " + count);
+    }
+
+    /** Fill the inclusive region from {@code from} to {@code to} with {@code blockId}. */
+    public void fill(BlockPos from, BlockPos to, String blockId) {
+        runCommand("fill " + from.getX() + " " + from.getY() + " " + from.getZ() + " "
+                + to.getX() + " " + to.getY() + " " + to.getZ() + " " + blockId);
+    }
+
     // ------------------------------------------------------------------
     // Server-thread access + stat assertions (authoritative server side)
     // ------------------------------------------------------------------
@@ -631,6 +670,21 @@ public final class ClientWorld implements AutoCloseable {
             }
             return Direction.UP;
         });
+    }
+
+    /** Map an {@link EquipmentSlot} to its {@code /item replace entity} slot string. */
+    private static String slotPath(EquipmentSlot slot) {
+        return switch (slot) {
+            case MAINHAND -> "weapon.mainhand";
+            case OFFHAND -> "weapon.offhand";
+            case FEET -> "armor.feet";
+            case LEGS -> "armor.legs";
+            case CHEST -> "armor.chest";
+            case HEAD -> "armor.head";
+            case BODY -> "armor.body";
+            case SADDLE -> "saddle";
+            default -> "armor." + slot.getName();
+        };
     }
 
     private static ServerPlayer firstPlayer(MinecraftServer server) {

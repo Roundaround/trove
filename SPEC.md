@@ -155,12 +155,12 @@ trove/
       src/main/java/…            # Env, Trove, LoggerOutputStream, PathAccessor interface,
                                  #   event interfaces, BundleInfo stub
       src/main/resources/…
-    {loader-neutral-module}/     # observables, network, config, gui, config-gui, datagen, gametest
+    {loader-neutral-module}/     # observables, network, config, gui, config-gui, datagen
       build.gradle.kts           # applies me.roundaround.allay, configureForLoaderNeutralLibrary()
       src/main/java/…            # the module's source — no fabric/neoforge/forge subdirs
       src/main/resources/…       # gui ships trove-gui.mixins.json at the JAR root;
                                  #   no per-loader manifests / interface_injection sidecars
-    core/                        # the one remaining per-loader module after TR-017
+    core/, gametest/             # the per-loader modules (core: bootstrap; gametest: TR-026 test mod)
       common/                    # per-module loader-agnostic source merged into each loader
         src/main/java/…
         src/main/resources/…
@@ -199,25 +199,38 @@ The subprojects after TR-003 + TR-017 (plus the later loader-neutral `datagen`
 and `gametest` modules) are:
 
 - **Loader-neutral (one JAR each):** `common`, `observables`, `network`,
-  `config`, `gui`, `config-gui`, `datagen`, `gametest`.
-- **Per-loader (three JARs each):** `core` only.
+  `config`, `gui`, `config-gui`, `datagen`.
+- **Per-loader (three JARs each):** `core` and `gametest`.
 
-The **`gametest`** module (TR-024) is the runtime counterpart to Allay's
-game-test build infra (Allay SPEC §5.22). It provides the loader-neutral
+The **`gametest`** module (TR-024, made per-loader by TR-026) is the runtime
+counterpart to Allay's game-test build infra (Allay SPEC §5.22). It provides the
 client-test driver (`ClientTestContext` — a dedicated test thread marshaling onto
 the render thread via `Minecraft#execute`, with tick/condition/screen waits built
 on `ClientLifecycle.onTick`; `ClientWorld` — look / move / mine / place / glide /
 command / stat-assert helpers; `TestWorldBuilder`; `clickButton(index|label)`),
 the `ClientTest` contract + `ClientTestRunner` (runs the discovered tests on
 the test thread, writes JUnit-XML, exits with a pass/fail code), and the headless
-`ServerTestRunner` + `TroveGameTestHelper` over vanilla's `GameTestServer`.
-Startup is reflective: trove-core's per-loader bootstrap calls
-`GameTestBootstrap.maybeStart()` (in `trove-common`), which is inert unless
-`-Dtrove.gametest.run=true` is set, then loads `GameTestLauncher` from this
-module. Consumers declare it on `gametestImplementation`, never `libBundle`, so it
-never ships in the mod jar. A small `ServerLifecycle` surface was added to
-`trove-common` (wired in all three `core` loaders) to give the server runner a
-"server started" trigger.
+`ServerTestRunner` + `TroveGameTestHelper` over vanilla's `GameTestServer`. Those
+runner/driver classes are loader-neutral and live in the non-subproject
+`modules/gametest/common/` tree, srcDir'd into each loader JAR.
+
+`gametest` is **per-loader (TR-026)** because the harness must be a real,
+loader-discoverable, self-starting test mod: under Allay's Option-B uniform shaded
+dev/test runs the consumer + bundled Trove run **relocated** on every loader, so
+the old reflective hop into an unrelocated launcher cannot resolve. Each
+`trove-{loader}-gametest` carries a hand-authored manifest (`fabric.mod.json` /
+`neoforge.mods.toml` / `mods.toml`, modId `trovegametest`) + a thin loader
+entrypoint (Fabric `ModInitializer`; NeoForge/Forge `@Mod`) that calls
+`GameTestLauncher.bootstrap()` at mod construction. `bootstrap()` self-guards on
+`-Dtrove.gametest.run` (idempotent), so the mod is inert on a plain dev run.
+`trove-common` is a **`compileOnly`** dep — never re-bundled into the test jar; the
+consumer's relocated bundle provides it at runtime. The reflective
+`GameTestBootstrap` (formerly in `trove-common`, called from all three `core`
+entrypoints) is **deleted**. Consumers declare `trove-{loader}-gametest` on
+`gametestImplementation`, never `libBundle`, so it never ships in the consumer's
+mod jar (Allay relocates it into a separate test-only jar). A small
+`ServerLifecycle` surface in `trove-common` (wired in all three `core` loaders)
+gives the server runner a "server started" trigger.
 
 ### 3.2. Why a workspace-wide `common` artifact (and not per-module common JARs)
 
@@ -273,18 +286,18 @@ Per-loader modules publish as:
 me.roundaround:trove-{loader}-{module}:{mod_version}+{minecraft_version}
 ```
 
-After TR-017 the only per-loader module is `core`:
+After TR-017 + TR-026 the per-loader modules are `core` and `gametest`:
 
-- `me.roundaround:trove-fabric-core:1.0.0+26.1`
-- `me.roundaround:trove-neoforge-core:1.0.0+26.1`
-- `me.roundaround:trove-forge-core:1.0.0+26.1`
+- `me.roundaround:trove-{fabric,neoforge,forge}-core:1.0.0+26.1`
+- `me.roundaround:trove-{fabric,neoforge,forge}-gametest:1.0.0+26.1`
 
 The `mod_version` and `minecraft_version` segments come from
 `gradle.properties` per Allay's full-version composition rule (Allay SPEC §5.1).
 
-After TR-003 + TR-017 the publication graph carries **9 JARs** (6
-loader-neutral modules + 1 per-loader module × 3 loaders = 9). In addition
-to those, each release publishes a **Bill of Materials** artifact:
+After TR-003 + TR-017 (+ the later `datagen` module + TR-026's `gametest` move)
+the publication graph carries **13 JARs** (7 loader-neutral modules + 2 per-loader
+modules × 3 loaders = 13). In addition to those, each release publishes a **Bill of
+Materials** artifact:
 
 ```
 me.roundaround:trove-bom:{mod_version}+{minecraft_version}
@@ -310,6 +323,8 @@ core         → common                                  (per-loader)
 gui          → common                                  (loader-neutral)
 config       → common, observables                     (loader-neutral)
 config-gui   → common, config, gui, observables        (loader-neutral)
+datagen      → common                                  (loader-neutral)
+gametest     → common (compileOnly — not bundled)      (per-loader)
 ```
 
 `common` replaces the role `core` used to play as the "everyone-depends-on-me"

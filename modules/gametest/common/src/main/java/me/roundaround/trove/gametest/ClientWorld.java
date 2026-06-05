@@ -23,6 +23,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -272,6 +273,44 @@ public final class ClientWorld implements AutoCloseable {
     public void useItem() {
         context.runOnClient(mc -> mc.gameMode.useItem(requirePlayer(mc), InteractionHand.MAIN_HAND));
         context.waitTick();
+    }
+
+    /**
+     * Use (right-click) the held item on {@code target} — drives the entity-interaction path
+     * ({@code Entity#interact} → {@code Mob#mobInteract}), the same as right-clicking a mob with an
+     * item (feeding, breeding, age-locking, …). The server validates interaction range (~6 blocks to
+     * the entity's box), so the target need only be nearby — not in the crosshair, whose client-side
+     * entity pick only reaches ~3 blocks. Pair with {@link #nearestEntity} to grab a spawned mob.
+     */
+    public void useItemOn(Entity target) {
+        context.runOnClient(mc -> {
+            LocalPlayer player = requirePlayer(mc);
+            mc.gameMode.interact(player, target, new EntityHitResult(target), InteractionHand.MAIN_HAND);
+        });
+        context.waitTick();
+    }
+
+    /**
+     * The nearest entity of {@code type} within {@code radius} blocks of the player (excluding the
+     * player), or {@code null} if none. Useful to grab a freshly-spawned mob to {@link #useItemOn} or
+     * {@link #attack} without relying on the crosshair.
+     */
+    public <E extends Entity> E nearestEntity(Class<E> type, double radius) {
+        return context.computeOnClient(mc -> {
+            LocalPlayer player = requirePlayer(mc);
+            E best = null;
+            double bestSq = radius * radius;
+            for (Entity entity : mc.level.entitiesForRendering()) {
+                if (entity != player && type.isInstance(entity)) {
+                    double distSq = entity.distanceToSqr(player);
+                    if (distSq <= bestSq) {
+                        bestSq = distSq;
+                        best = type.cast(entity);
+                    }
+                }
+            }
+            return best;
+        });
     }
 
     /**

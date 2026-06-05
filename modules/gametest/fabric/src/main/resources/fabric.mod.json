@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "trovegametest",
+  "version": "1.0.0+26.1",
+  "name": "Trove Game-Test Harness (Fabric)",
+  "description": "Test-only mod that arms the trove-gametest client/server runner when -Dtrove.gametest.run is set. Never shipped; Allay's runClientTest / runGameTest relocate it into the consumer namespace and stage it into run/mods.",
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "me.roundaround.trove.gametest.fabric.GameTestFabricEntrypoint"
+    ]
+  },
+  "depends": {
+    "minecraft": "26.1.*",
+    "fabricloader": ">=0.16.0"
+  }
+}

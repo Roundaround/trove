@@ -33,12 +33,13 @@ version = "${properties["mod_version"]}+${properties["minecraft_version"]}"
 // Lists must stay in sync with `settings.gradle.kts`.
 //
 // Loader scope (SPEC §1.1): Fabric, NeoForge, and Forge are all first-class
-// v1 targets. After TR-017 the BOM emits 11 entries — 1 per-loader module
-// (`core`) × 3 loaders (3) + 8 loader-neutral modules.
+// v1 targets. The BOM emits 13 entries — 2 per-loader modules
+// (`core`, `gametest`) × 3 loaders (6) + 7 loader-neutral modules.
 // (Bumped from 9 to 10 when the loader-neutral `datagen` module landed; to 11
-// when `gametest` landed — TR-024.)
-private val perLoaderModules = listOf("core")
-private val loaderNeutralModules = listOf("common", "observables", "network", "config", "gui", "config-gui", "datagen", "gametest")
+// when `gametest` landed loader-neutral — TR-024; to 13 when `gametest` moved
+// to the per-loader axis as a discoverable test-only mod — AL-051 / TR-026.)
+private val perLoaderModules = listOf("core", "gametest")
+private val loaderNeutralModules = listOf("common", "observables", "network", "config", "gui", "config-gui", "datagen")
 private val troveLoaders = listOf("fabric", "neoforge", "forge")
 
 dependencies {
@@ -93,10 +94,13 @@ publishing {
 
 tasks.register("publishAll") {
     group = "publishing"
-    description = "Publish all 21 Trove artifacts to the Roundaround Maven repository: " +
-            "the 20 (module, loader) JARs plus the trove-bom POM-only artifact."
-    // (Bumped from 19/18 to 20/19 when the loader-neutral `datagen` module landed;
-    // to 21/20 when `gametest` landed — TR-024.)
+    description = "Publish all 14 Trove artifacts to the Roundaround Maven repository: " +
+            "the 13 module JARs plus the trove-bom POM-only artifact."
+    // 13 module JARs = 2 per-loader modules (core, gametest) × 3 loaders (6) +
+    // 7 loader-neutral modules. (The earlier 20/21 figures were stale from the
+    // pre-TR-017 all-per-loader era; corrected here alongside the gametest
+    // per-loader move — AL-051 / TR-026. dependsOn uses subprojects.map, so the
+    // task graph is always exact regardless of this comment.)
     // Per-subproject Maven publish tasks. Allay's PublishingConfigurator
     // names them `publish{PubName}PublicationTo{RepoName}Repository` with
     // PubName="maven" and RepoName="RoundaroundMaven" → single "Repository"

@@ -2,7 +2,6 @@ package me.roundaround.trove.forge;
 
 import me.roundaround.trove.env.Env;
 import me.roundaround.trove.event.ClientLifecycle;
-import me.roundaround.trove.event.GameTestBootstrap;
 import me.roundaround.trove.forge.client.ForgeHudBridge;
 import me.roundaround.trove.forge.client.ForgeKeyBindingsBridge;
 import me.roundaround.trove.forge.event.ForgeEventBridge;
@@ -50,10 +49,10 @@ public final class TroveForge {
         FMLClientSetupEvent.getBus(context.getModBusGroup())
                 .addListener(event -> ClientLifecycle.dispatchStart());
 
-        // Server-started signal for the game-test harness (TR-024) is dispatched
-        // on the game bus by ForgeEventBridge; here we only kick off the
-        // trove-gametest runtime when -Dtrove.gametest.run is set (inert
-        // otherwise).
-        GameTestBootstrap.maybeStart();
+        // The game-test harness (TR-024) no longer hooks in here: trove-core
+        // stopped kicking it off under AL-051 / TR-026, when trove-gametest
+        // became its own loader-discoverable test-only mod that self-starts.
+        // The ServerStarted dispatch the (relocated) ServerTestRunner arms on is
+        // still dispatched on the game bus by ForgeEventBridge above.
     }
 }

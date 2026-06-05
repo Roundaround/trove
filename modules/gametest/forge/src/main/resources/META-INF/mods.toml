@@ -1,0 +1,8 @@
+license = "MIT"
+modLoader = "javafml"
+loaderVersion = "[62,)"
+[[mods]]
+	displayName = "Trove Game-Test Harness (Forge)"
+	modId = "trovegametest"
+	version = "1.0.0"
+	description = "Test-only mod that arms the trove-gametest client/server runner when -Dtrove.gametest.run is set. Never shipped; Allay's runClientTest / runGameTest relocate it into the consumer namespace and stage it into run/mods."

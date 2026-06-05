@@ -25,14 +25,20 @@ pluginManagement {
 rootProject.name = "trove"
 
 // Per-loader modules (TR-003): publish one JAR per Fabric / NeoForge / Forge.
-// After TR-017 only `core` stays per-loader — its bootstrap (entrypoints,
-// PathAccessor impls, event bridges) IS the per-loader content. Everything
-// else is loader-neutral.
-val perLoaderModules = listOf("core")
+// `core` stays per-loader — its bootstrap (entrypoints, PathAccessor impls,
+// event bridges) IS the per-loader content. `gametest` joined the per-loader
+// axis under AL-051 / TR-026: the game-test harness now ships a real, loader-
+// discoverable test-only mod (per-loader fabric.mod.json / neoforge.mods.toml /
+// mods.toml + a thin loader entrypoint) so it survives Allay's Option-B uniform
+// shaded dev/test runs, where the consumer + bundled Trove run RELOCATED. The
+// loader-neutral runner/driver classes are shared across the three loader
+// subprojects via the non-subproject `modules/gametest/common/` srcDir (SPEC
+// §3.1); only the entrypoint carries loader imports.
+val perLoaderModules = listOf("core", "gametest")
 
 // Loader-neutral modules (TR-003 + TR-017): publish one JAR each, no loader
 // axis. Bytecode is identical across loaders AND deps don't pin a loader axis.
-val loaderNeutralModules = listOf("common", "observables", "network", "config", "gui", "config-gui", "datagen", "gametest")
+val loaderNeutralModules = listOf("common", "observables", "network", "config", "gui", "config-gui", "datagen")
 
 // Trove SPEC §1.1: Fabric, NeoForge, and Forge are all first-class v1 loader
 // targets. The root build.gradle.kts BOM-constraint loops must stay in sync

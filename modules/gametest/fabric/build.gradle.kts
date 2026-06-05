@@ -1,0 +1,37 @@
+// trove-fabric-gametest (AL-051 / TR-026): the Fabric face of the game-test
+// harness. Under Allay's Option-B uniform shaded dev/test runs the consumer
+// and its bundled Trove run RELOCATED, so the harness can no longer be reached
+// by trove-core's old reflective hop — it ships as its OWN loader-discoverable,
+// test-only mod (hand-authored fabric.mod.json + a thin ModInitializer) that
+// Allay relocates into the consumer namespace and stages into run/mods.
+//
+// The loader-neutral runner/driver classes (GameTestLauncher, ClientTestRunner,
+// ServerTestRunner, ClientWorld, …) live in the shared modules/gametest/common
+// tree and are compiled into each loader jar via the srcDir below; only the
+// entrypoint here carries loader imports (SPEC §1.4 / §3.1).
+
+plugins {
+    id("me.roundaround.allay")
+}
+
+allay {
+    libraryMode()
+    archivesSuffix.set("")
+}
+
+// CommonSourcesConfigurator only auto-attaches common/ for Gradle-nested
+// umbrellas; Trove's subprojects are flat under root (projectDir is set
+// explicitly in settings.gradle.kts), so wire the shared source root by hand.
+sourceSets["main"].java.srcDir(file("../common/src/main/java"))
+
+dependencies {
+    // ClientLifecycle / ServerLifecycle / KeyBindings + the KeyMappingAccessor
+    // mixin accessor live in trove-common. compileOnly (NOT api): trove-common
+    // must NOT enter this test mod's runtime/POM — at test runtime the
+    // consumer's bundled (relocated) trove-common provides those classes, and a
+    // second relocated copy here would split ClientLifecycle's static dispatch
+    // state and silently drop the runner's onStart subscription. The consumer's
+    // gametest source set still sees trove-common via libBundle on its own
+    // compile classpath.
+    compileOnly(project(":trove-common"))
+}

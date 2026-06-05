@@ -96,16 +96,20 @@ public final class TestWorldBuilder {
         // Let the spawn chunks settle so look/move/mine act on real geometry.
         context.waitTicks(20);
 
+        // MC 26.1 renamed the game rules to snake_case identifiers
+        // (doDaylightCycle -> advance_time, doMobSpawning -> spawn_mobs,
+        // keepInventory -> keep_inventory); the old camelCase names error with
+        // "Incorrect argument for command".
         ClientWorld world = new ClientWorld(context);
         if (stopTime) {
-            world.runCommand("gamerule doDaylightCycle false");
+            world.runCommand("gamerule advance_time false");
             world.runCommand("time set noon");
         }
         if (clearWeather) {
             world.runCommand("weather clear 1000000");
         }
-        world.runCommand("gamerule doMobSpawning false");
-        world.runCommand("gamerule keepInventory " + keepInventory);
+        world.runCommand("gamerule spawn_mobs false");
+        world.runCommand("gamerule keep_inventory " + keepInventory);
         world.runCommand("gamemode " + gameMode);
         context.waitTicks(2);
         return world;

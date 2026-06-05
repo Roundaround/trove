@@ -50,6 +50,8 @@ import java.util.function.Consumer;
  */
 public final class ClientWorld implements AutoCloseable {
     private static final int MINE_TIMEOUT_TICKS = 20 * 30;
+    /** Default budget for {@link #waitUntilDamaged()} — room for a mob to path over and hit, or an elytra glide to reach a wall. */
+    private static final int DAMAGE_TIMEOUT_TICKS = 20 * 15;
 
     private final ClientTestContext context;
 
@@ -639,6 +641,28 @@ public final class ClientWorld implements AutoCloseable {
 
     public float getHealth() {
         return computeOnServerPlayer(ServerPlayer::getHealth);
+    }
+
+    /**
+     * Block until the player takes damage — their health drops below what it was
+     * when this was called — or {@code timeoutTicks} elapse (then fail). Use this
+     * in place of a blind {@code waitTicks} after staging a hit whose timing isn't
+     * fixed: a mob that has to path over and attack, an elytra glide carrying the
+     * player into a wall. It returns the moment the blow lands (so a damage-driven
+     * stat is ready to assert) and fails fast with a clear message if the hit never
+     * comes. Baseline and poll both read the client (server-synced) player health,
+     * so they come from the same source.
+     *
+     * @return the number of ticks waited before the damage landed
+     */
+    public int waitUntilDamaged(int timeoutTicks) {
+        float baseline = context.computeOnClient(mc -> requirePlayer(mc).getHealth());
+        return context.waitFor(mc -> mc.player != null && mc.player.getHealth() < baseline, timeoutTicks);
+    }
+
+    /** Block until the player takes damage, with a default timeout. See {@link #waitUntilDamaged(int)}. */
+    public int waitUntilDamaged() {
+        return waitUntilDamaged(DAMAGE_TIMEOUT_TICKS);
     }
 
     /** Set the food level (0–20); set to 0 to begin starving. */

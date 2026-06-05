@@ -186,6 +186,27 @@ public final class ClientWorld implements AutoCloseable {
         context.waitTick();
     }
 
+    /**
+     * Coast for {@code ticks} client ticks with <em>no</em> movement input held —
+     * the player travels on its own physics. Use this, not {@link #moveForward},
+     * when the player should move under existing momentum: an elytra glide keeps
+     * carrying it forward (and downward, per the current look pitch), a fall keeps
+     * falling. Releases every movement key first, so a key a prior helper left held
+     * can't leak into the idle.
+     */
+    public void idle(int ticks) {
+        context.runOnClient(mc -> {
+            mc.options.keyUp.setDown(false);
+            mc.options.keyDown.setDown(false);
+            mc.options.keyLeft.setDown(false);
+            mc.options.keyRight.setDown(false);
+            mc.options.keyJump.setDown(false);
+            mc.options.keySprint.setDown(false);
+            mc.options.keyShift.setDown(false);
+        });
+        context.waitTicks(ticks);
+    }
+
     // ------------------------------------------------------------------
     // Block / item interaction
     // ------------------------------------------------------------------

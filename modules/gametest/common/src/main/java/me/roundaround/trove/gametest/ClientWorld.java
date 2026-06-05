@@ -382,6 +382,29 @@ public final class ClientWorld implements AutoCloseable {
     }
 
     // ------------------------------------------------------------------
+    // Block reads
+    // ------------------------------------------------------------------
+
+    /**
+     * The block state at {@code pos}, read from the client level (server-synced).
+     * Gives both the block and its state properties — poll a property to wait for a
+     * block to reach a state, or assert a placement / mine took effect.
+     */
+    public BlockState getBlockState(BlockPos pos) {
+        return context.computeOnClient(mc -> {
+            if (mc.level == null) {
+                throw new GameTestAssertionException("no client level");
+            }
+            return mc.level.getBlockState(pos);
+        });
+    }
+
+    /** The block at {@code pos} (client level). Shorthand for {@link #getBlockState(BlockPos)}{@code .getBlock()}. */
+    public Block getBlock(BlockPos pos) {
+        return getBlockState(pos).getBlock();
+    }
+
+    // ------------------------------------------------------------------
     // Elytra
     // ------------------------------------------------------------------
 

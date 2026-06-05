@@ -101,12 +101,21 @@ public final class ClientWorld implements AutoCloseable {
 
     /** Aim the crosshair at the centre of {@code target}. */
     public void lookAt(BlockPos target) {
+        aimAt(Vec3.atCenterOf(target));
+    }
+
+    /** Aim the crosshair at {@code target}'s eye position. */
+    public void lookAt(Entity target) {
+        aimAt(target.getEyePosition());
+    }
+
+    private void aimAt(Vec3 target) {
         context.runOnClient(mc -> {
             LocalPlayer player = requirePlayer(mc);
             Vec3 eye = player.getEyePosition();
-            double dx = (target.getX() + 0.5) - eye.x;
-            double dy = (target.getY() + 0.5) - eye.y;
-            double dz = (target.getZ() + 0.5) - eye.z;
+            double dx = target.x - eye.x;
+            double dy = target.y - eye.y;
+            double dz = target.z - eye.z;
             double horiz = Math.sqrt(dx * dx + dz * dz);
             float yaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
             float pitch = (float) (-Math.toDegrees(Math.atan2(dy, horiz)));

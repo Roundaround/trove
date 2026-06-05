@@ -12,7 +12,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
@@ -713,12 +712,11 @@ public final class ClientWorld implements AutoCloseable {
     @Override
     public void close() {
         // Disconnect back to the title screen so the next test starts clean.
-        context.runOnClient(mc -> {
-            if (mc.level != null) {
-                mc.level.disconnect(Component.literal("trove-gametest: end of test"));
-            }
-        });
-        context.waitTicks(20);
+        // returnToTitle halts the integrated server synchronously (blocks until it
+        // has fully shut down), so a test that creates a second world after this
+        // one closes starts from a provably clean slate rather than racing a
+        // still-stopping server.
+        context.returnToTitle();
     }
 
     // ------------------------------------------------------------------

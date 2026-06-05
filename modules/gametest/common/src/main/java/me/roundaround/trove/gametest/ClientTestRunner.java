@@ -1,9 +1,12 @@
 package me.roundaround.trove.gametest;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.network.chat.Component;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Comparator;
+import java.util.stream.Stream;
 
 /**
  * Runs the discovered {@link ClientTest} classes on a dedicated test thread.
@@ -41,6 +44,10 @@ final class ClientTestRunner {
             System.err.println("[trove-gametest] client never reached a screen: " + e);
         }
 
+        // Sweep out any test worlds left behind by an earlier (possibly crashed)
+        // run before we start creating more.
+        purgeTestWorlds(context);
+
         for (String fqn : settings.tests) {
             long start = monotonicMs();
             System.out.println("[trove-gametest] >>> " + fqn);
@@ -53,9 +60,13 @@ final class ClientTestRunner {
                 report.fail(fqn, monotonicMs() - start, t);
                 System.out.println("[trove-gametest] FAIL " + fqn + " : " + t);
                 t.printStackTrace();
-                // Best-effort recovery: drop back to the title screen so the
-                // next test isn't poisoned by a half-driven world.
-                recover(context);
+            } finally {
+                // Always return to a known-clean baseline and delete the throwaway
+                // world(s) this test created — regardless of pass, fail, or a throw
+                // out of create() itself. This is what stops one bad test from
+                // cascading into every test after it (the old recover() only ran
+                // on failure, and only if the test had already acquired a world).
+                cleanup(context);
             }
         }
 
@@ -80,16 +91,62 @@ final class ClientTestRunner {
         return test;
     }
 
-    private static void recover(ClientTestContext context) {
+    /**
+     * Reset to a clean baseline after a test: return to the title screen (which
+     * synchronously halts the integrated server) and delete the throwaway world
+     * this test created. Best-effort and never throws — a hiccup tearing one test
+     * down must not abort the rest of the suite.
+     */
+    private static void cleanup(ClientTestContext context) {
         try {
-            context.runOnClient(mc -> {
-                if (mc.level != null) {
-                    mc.level.disconnect(Component.literal("trove-gametest: recover"));
+            context.returnToTitle();
+        } catch (RuntimeException e) {
+            System.err.println("[trove-gametest] cleanup: could not return to title: " + e);
+        }
+        purgeTestWorlds(context);
+    }
+
+    /**
+     * Delete every {@code trove-gametest-*} save folder under the run directory's
+     * saves dir. Each test creates a fresh world for isolation; without this they
+     * pile up (hundreds over a full suite). Only safe with no world loaded —
+     * callers run it at startup (title screen, before the first test) and after
+     * each test's title-screen reset, so the integrated server has already
+     * released its file handles. The startup pass also clears worlds orphaned by
+     * an earlier crashed run.
+     */
+    private static void purgeTestWorlds(ClientTestContext context) {
+        Path savesDir;
+        try {
+            savesDir = context.computeOnClient(mc -> mc.getLevelSource().getBaseDir());
+        } catch (RuntimeException e) {
+            return; // client unavailable; nothing we can clean
+        }
+        if (savesDir == null || !Files.isDirectory(savesDir)) {
+            return;
+        }
+        try (Stream<Path> children = Files.list(savesDir)) {
+            children
+                    .filter(Files::isDirectory)
+                    .filter(p -> p.getFileName().toString().startsWith(TestWorldBuilder.LEVEL_NAME_PREFIX))
+                    .forEach(ClientTestRunner::deleteRecursively);
+        } catch (IOException e) {
+            System.err.println("[trove-gametest] could not enumerate saves for cleanup: " + e);
+        }
+    }
+
+    private static void deleteRecursively(Path root) {
+        try (Stream<Path> walk = Files.walk(root)) {
+            // Deepest-first so directories are empty by the time we remove them.
+            walk.sorted(Comparator.reverseOrder()).forEach(path -> {
+                try {
+                    Files.deleteIfExists(path);
+                } catch (IOException ignored) {
+                    // best-effort: a leftover handle just means it sticks around
                 }
             });
-            context.waitTicks(20);
-        } catch (RuntimeException ignored) {
-            // already failing; don't mask the original error
+        } catch (IOException e) {
+            System.err.println("[trove-gametest] could not delete test world " + root + ": " + e);
         }
     }
 

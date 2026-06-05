@@ -1,5 +1,6 @@
 package me.roundaround.trove.gametest;
 
+import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
@@ -23,6 +24,13 @@ import java.util.concurrent.atomic.AtomicInteger;
  * through commands, and hands back a {@link ClientWorld}.
  */
 public final class TestWorldBuilder {
+    /**
+     * Folder-name prefix for every world this harness creates. The runner sweeps
+     * {@code <saves>/<this prefix>*} between tests so the throwaway worlds don't
+     * pile up — keep it in sync there ({@code ClientTestRunner#purgeTestWorlds}).
+     */
+    static final String LEVEL_NAME_PREFIX = "trove-gametest-";
+
     /** Per-creation sequence, combined with a wall-clock stamp for a collision-free level folder name. */
     private static final AtomicInteger WORLD_SEQ = new AtomicInteger();
 
@@ -90,9 +98,24 @@ public final class TestWorldBuilder {
             createFreshWorld();
         }
 
-        context.waitFor(mc -> mc.level != null
-                && mc.player != null
-                && mc.getSingleplayerServer() != null, loadTimeoutTicks);
+        // Wait for BOTH sides to be live, not just the client. createFreshLevel
+        // returns once the integrated server is ready, but the player join then
+        // completes asynchronously over the next few ticks (doWorldLoad only
+        // *initiates* the memory-channel connection after the server is ready).
+        // Gating on mc.player alone (client side) therefore raced ahead of the
+        // server-side join: a test that immediately touched the authoritative
+        // player (getStat / runOnServerPlayer -> firstPlayer) intermittently hit
+        // "no players on the integrated server". Require the server to report
+        // ready with the player actually placed in its player list.
+        context.waitFor(mc -> {
+            if (mc.level == null || mc.player == null) {
+                return false;
+            }
+            IntegratedServer server = mc.getSingleplayerServer();
+            return server != null
+                    && server.isReady()
+                    && !server.getPlayerList().getPlayers().isEmpty();
+        }, loadTimeoutTicks);
         // Let the spawn chunks settle so look/move/mine act on real geometry.
         context.waitTicks(20);
 
@@ -131,7 +154,7 @@ public final class TestWorldBuilder {
      */
     private void createFreshWorld() {
         GameType type = "creative".equals(gameMode) ? GameType.CREATIVE : GameType.SURVIVAL;
-        String levelName = "trove-gametest-" + System.currentTimeMillis()
+        String levelName = LEVEL_NAME_PREFIX + System.currentTimeMillis()
                 + "-" + WORLD_SEQ.incrementAndGet();
         context.runOnClient(mc -> {
             LevelSettings settings = new LevelSettings(

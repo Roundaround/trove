@@ -8,6 +8,7 @@ import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.network.chat.Component;
 
@@ -175,6 +176,36 @@ public final class ClientTestContext {
     /** Start building a throwaway single-player test world. */
     public TestWorldBuilder worldBuilder() {
         return new TestWorldBuilder(this);
+    }
+
+    /**
+     * Tear down whatever world / server connection is currently up and return to
+     * the title screen, <em>synchronously</em>. {@code Minecraft#disconnect}
+     * halts the integrated server and blocks the render thread until it is fully
+     * shut down (so the save files are closed and safe to delete), then nulls
+     * {@code level} / {@code player} / {@code singleplayerServer} and shows the
+     * given screen. Idempotent: when nothing is loaded it just ensures the title
+     * screen is up.
+     *
+     * <p>This is the per-test reset that keeps a leaked or half-driven world from
+     * poisoning the tests that follow — the runner calls it after every test, and
+     * {@link ClientWorld#close()} delegates here so a test that creates a second
+     * world after closing the first starts from a clean slate.
+     */
+    public void returnToTitle() {
+        runOnClient(mc -> {
+            if (mc.getConnection() != null || mc.getSingleplayerServer() != null || mc.level != null) {
+                mc.disconnect(new TitleScreen(), false);
+            } else if (!(mc.screen instanceof TitleScreen)) {
+                mc.setScreen(new TitleScreen());
+            }
+        });
+        // The disconnect above already blocked until the server shut down, so this
+        // guard normally passes on the first poll; it just refuses to hand control
+        // back until the baseline is provably clean.
+        waitFor(mc -> mc.level == null
+                && mc.player == null
+                && mc.getSingleplayerServer() == null, 20 * 30);
     }
 
     // ------------------------------------------------------------------

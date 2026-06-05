@@ -23,6 +23,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.food.FoodData;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -645,12 +646,34 @@ public final class ClientWorld implements AutoCloseable {
         runOnServerPlayer(player -> player.getFoodData().setFoodLevel(food));
     }
 
+    /** Set the hidden saturation reserve (vanilla never lets it exceed the food level). */
     public void setSaturation(float saturation) {
         runOnServerPlayer(player -> player.getFoodData().setSaturation(saturation));
     }
 
+    /**
+     * Set the food (hunger) bar and its hidden saturation reserve together, in a
+     * single server-thread hop. Saturation must be drained before the food bar
+     * itself drops, so set both to stage a hunger scenario deterministically:
+     * {@code setHunger(0, 0)} to begin starving on the next tick, or
+     * {@code setHunger(20, 20)} for a full, well-fed bar. Vanilla keeps saturation
+     * &le; food level, so pass {@code saturation <= food}.
+     */
+    public void setHunger(int food, float saturation) {
+        runOnServerPlayer(player -> {
+            FoodData foodData = player.getFoodData();
+            foodData.setFoodLevel(food);
+            foodData.setSaturation(saturation);
+        });
+    }
+
     public int getFood() {
         return computeOnServerPlayer(player -> player.getFoodData().getFoodLevel());
+    }
+
+    /** The player's current hidden saturation reserve. */
+    public float getSaturation() {
+        return computeOnServerPlayer(player -> player.getFoodData().getSaturationLevel());
     }
 
     /** Set remaining air (max 300); set to 0 to start drowning immediately. */

@@ -52,6 +52,8 @@ public final class ClientWorld implements AutoCloseable {
     private static final int MINE_TIMEOUT_TICKS = 20 * 30;
     /** Default budget for {@link #waitUntilDamaged()} — room for a mob to path over and hit, or an elytra glide to reach a wall. */
     private static final int DAMAGE_TIMEOUT_TICKS = 20 * 15;
+    /** Default budget for {@link #waitForAbsorption()} — room to finish a ~32-tick golden-apple eat and for the effect to land. */
+    private static final int ABSORPTION_TIMEOUT_TICKS = 20 * 10;
 
     private final ClientTestContext context;
 
@@ -686,6 +688,34 @@ public final class ClientWorld implements AutoCloseable {
     /** Block until the player takes damage, with a default timeout. See {@link #waitUntilDamaged(int)}. */
     public int waitUntilDamaged() {
         return waitUntilDamaged(DAMAGE_TIMEOUT_TICKS);
+    }
+
+    /**
+     * The player's current absorption ("bonus") health — the extra hearts a golden
+     * apple's Absorption effect stacks on top of the normal health bar. 0 when no
+     * absorption is active.
+     */
+    public float getAbsorption() {
+        return computeOnServerPlayer(ServerPlayer::getAbsorptionAmount);
+    }
+
+    /**
+     * Block until the player has golden-apple bonus health — any absorption hearts on
+     * top of the normal health bar — or {@code timeoutTicks} elapse (then fail). A
+     * golden apple grants its Absorption effect a tick or two after the ~32-tick eat
+     * animation finishes, so wait on the synced absorption amount instead of guessing a
+     * fixed {@code waitTicks} after triggering the eat. Polls the client (server-synced)
+     * player, so it reads the same value the HUD shows.
+     *
+     * @return the number of ticks waited before absorption appeared
+     */
+    public int waitForAbsorption(int timeoutTicks) {
+        return context.waitFor(mc -> mc.player != null && mc.player.getAbsorptionAmount() > 0.0f, timeoutTicks);
+    }
+
+    /** Block until the player has any golden-apple bonus health, with a default timeout. See {@link #waitForAbsorption(int)}. */
+    public int waitForAbsorption() {
+        return waitForAbsorption(ABSORPTION_TIMEOUT_TICKS);
     }
 
     /** Set the food level (0–20); set to 0 to begin starving. */

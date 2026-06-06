@@ -7,7 +7,6 @@ import me.roundaround.trove.event.ServerLifecycle;
 import me.roundaround.trove.forge.util.ForgePathAccessor;
 import net.minecraftforge.client.event.ScreenEvent;
 import net.minecraftforge.event.GameShuttingDownEvent;
-import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.server.ServerAboutToStartEvent;
 import net.minecraftforge.event.server.ServerStartedEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
@@ -27,7 +26,10 @@ public final class ForgeEventBridge {
     }
 
     public void register() {
-        TickEvent.ClientTickEvent.Post.BUS.addListener(event -> ClientLifecycle.dispatchTick());
+        // Per-tick dispatch is driven by trove-core-forge's MinecraftMixin (Minecraft#tick HEAD),
+        // NOT the eventbus: Forge's eventbus-7 ClientTickEvent.Post.BUS listener never fired in the
+        // dev / game-test launch (post()'s compiled invoker excluded this construction-time
+        // listener), starving every ClientLifecycle.onTick subscriber. See MinecraftMixin.
 
         GameShuttingDownEvent.BUS.addListener(event -> ClientLifecycle.dispatchStop());
 

@@ -37,6 +37,14 @@ final class ClientTestRunner {
         context.attach();
         TestReport report = new TestReport("trove.gametest.client");
 
+        // Defensive: pre-write a failure sentinel to the same report file the run overwrites
+        // on a clean finish. If the run instead hangs, crashes, or is killed externally before
+        // reaching report.write() below, this sentinel stays on disk, so the report dir is
+        // non-empty and Allay fails the build. Without it, a stalled run — the test thread is a
+        // daemon, so it's abandoned when the client is killed — leaves an empty report dir that
+        // Allay reads back as "0 tests -> BUILD SUCCESSFUL", a false green.
+        writeIncompleteSentinel(settings.reportDir);
+
         // Let the client settle onto the title screen before driving anything.
         try {
             context.waitFor(mc -> mc.screen != null || mc.level != null, 20 * 60);
@@ -79,6 +87,21 @@ final class ClientTestRunner {
         if (settings.exitWhenDone) {
             shutdown(failures == 0 ? 0 : 1);
         }
+    }
+
+    /**
+     * Write a single-failure report up front, before any test runs, to the same file the final
+     * {@link TestReport#write} overwrites. Guarantees the report dir is never empty: if the run
+     * finishes normally the real results replace this; if it hangs / crashes / is killed before
+     * the final write, this failure survives so the build fails instead of reading "0 tests" as
+     * success. Same suite name as the live report so both target {@code TEST-trove.gametest.client.xml}.
+     */
+    private static void writeIncompleteSentinel(String reportDir) {
+        TestReport sentinel = new TestReport("trove.gametest.client");
+        sentinel.fail("harness-did-not-complete", 0L, new GameTestAssertionException(
+                "client game-test run did not finish (hang, crash, or external timeout before the "
+                        + "report was written) — overwritten with real results on a clean run"));
+        sentinel.write(Path.of(reportDir));
     }
 
     private static ClientTest instantiate(String fqn) throws ReflectiveOperationException {

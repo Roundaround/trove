@@ -8,6 +8,7 @@ import me.roundaround.trove.client.gui.widget.drawable.CrosshairWidget;
 import me.roundaround.trove.config.option.PositionConfigOption;
 import me.roundaround.trove.config.value.Position;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
@@ -19,15 +20,22 @@ public abstract class PositionEditScreen extends ConfigOptionSubScreen<Position,
 
   protected final Component helpMoveSingleText;
   protected final Component helpMoveMultiText;
+  protected final Component helpMoveDragText;
 
   protected LinearLayoutWidget bottomRight;
   protected LinearLayoutWidget mover;
+
+  private boolean draggingPosition = false;
+  private Position dragStartValue;
+  private double dragStartMouseX;
+  private double dragStartMouseY;
 
   protected PositionEditScreen(Component title, ConfigScreen parent, PositionConfigOption configOption) {
     super(title, parent, configOption);
 
     this.helpMoveSingleText = Component.translatable(this.modId + ".trove.help.position.single");
     this.helpMoveMultiText = Component.translatable(this.modId + ".trove.help.position.multi");
+    this.helpMoveDragText = Component.translatable(this.modId + ".trove.help.position.drag");
   }
 
   @Override
@@ -65,8 +73,72 @@ public abstract class PositionEditScreen extends ConfigOptionSubScreen<Position,
   }
 
   @Override
+  public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
+    if (super.mouseClicked(click, doubled)) {
+      return true;
+    }
+
+    if (click.button() == 0 && this.supportsDragging() && this.isInDraggableRegion(click.x(), click.y())) {
+      this.draggingPosition = true;
+      this.dragStartValue = this.getValue();
+      this.dragStartMouseX = click.x();
+      this.dragStartMouseY = click.y();
+      return true;
+    }
+
+    return false;
+  }
+
+  @Override
+  public boolean mouseDragged(MouseButtonEvent click, double deltaX, double deltaY) {
+    if (this.draggingPosition && click.button() == 0) {
+      int dx = (int) Math.round(click.x() - this.dragStartMouseX);
+      int dy = (int) Math.round(click.y() - this.dragStartMouseY);
+      Position next = new Position(this.dragStartValue.x() + dx, this.dragStartValue.y() + dy);
+      if (!next.equals(this.getValue())) {
+        this.setValue(next);
+      }
+      return true;
+    }
+
+    return super.mouseDragged(click, deltaX, deltaY);
+  }
+
+  @Override
+  public boolean mouseReleased(MouseButtonEvent click) {
+    if (this.draggingPosition && click.button() == 0) {
+      this.draggingPosition = false;
+      return true;
+    }
+
+    return super.mouseReleased(click);
+  }
+
+  /**
+   * Whether this screen renders the positioned element(s) and therefore supports click-and-drag
+   * repositioning. Defaults to {@code false}; subclasses that draw the thing being positioned should
+   * override this (together with {@link #isInDraggableRegion(double, double)}) to opt in. Gates both
+   * the drag handling and the drag help hint.
+   */
+  protected boolean supportsDragging() {
+    return false;
+  }
+
+  /**
+   * Whether the given (already scaled) cursor position is over the positioned element(s) and should
+   * begin a drag. Only consulted when {@link #supportsDragging()} returns {@code true}. A pixel of
+   * cursor movement maps 1:1 to a unit of the {@link Position} value.
+   */
+  protected boolean isInDraggableRegion(double mouseX, double mouseY) {
+    return false;
+  }
+
+  @Override
   protected List<Component> getHelpText() {
     ArrayList<Component> full = new ArrayList<>();
+    if (this.supportsDragging()) {
+      full.add(this.helpMoveDragText);
+    }
     full.add(this.helpMoveSingleText);
     full.add(this.helpMoveMultiText);
     full.addAll(super.getHelpText());

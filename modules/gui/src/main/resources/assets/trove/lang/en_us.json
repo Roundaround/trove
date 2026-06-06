@@ -18,6 +18,7 @@
   "${modId}.trove.help.reset.mac": "Cmd + R: reset to default",
   "${modId}.trove.help.position.single": "Arrows: adjust position",
   "${modId}.trove.help.position.multi": "Shift + arrows: adjust more",
+  "${modId}.trove.help.position.drag": "Drag: move directly",
   "${modId}.trove.subscreen.label": "Edit",
   "${modId}.trove.overflow_behavior.show": "Show",
   "${modId}.trove.overflow_behavior.truncate": "Truncate",

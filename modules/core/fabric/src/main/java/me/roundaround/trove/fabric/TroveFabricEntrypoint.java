@@ -38,8 +38,10 @@ public final class TroveFabricEntrypoint implements ModInitializer {
         FabricKeyBindingsBridge.register();
 
         // HudElementRegistry lives in the client-only fabric-rendering API, so only touch it client-side.
+        // Installs the dispatcher strategy; a consumer claims its own <modId>:hud slot via
+        // TroveHud.enable(modId) from its client entrypoint.
         if (envType == EnvType.CLIENT) {
-            FabricHudBridge.register();
+            FabricHudBridge.install();
         }
 
         // Server-started signal for the game-test harness (TR-024). fabric-api's

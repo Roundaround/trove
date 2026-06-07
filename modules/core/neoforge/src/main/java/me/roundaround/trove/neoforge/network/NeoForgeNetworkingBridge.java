@@ -12,7 +12,12 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadHandler;
 
 public final class NeoForgeNetworkingBridge implements TroveNetworking.Bridge {
-    public void register(IEventBus modBus) {
+    private String modId;
+
+    public void register(IEventBus modBus, String modId) {
+        // Namespace the payload registrar per consumer: two mods each bundling their own relocated copy
+        // of Trove would otherwise both register under "trove" and collide on that global namespace.
+        this.modId = modId;
         modBus.addListener(RegisterPayloadHandlersEvent.class, this::onRegisterPayloads);
         TroveNetworking.bootstrap(this);
     }
@@ -29,21 +34,22 @@ public final class NeoForgeNetworkingBridge implements TroveNetworking.Bridge {
 
     private void onRegisterPayloads(RegisterPayloadHandlersEvent event) {
         for (TroveNetworking.C2SRegistration<?> reg : TroveNetworking.c2sRegistrations()) {
-            applyC2S(event, reg);
+            applyC2S(event, this.modId, reg);
         }
         for (TroveNetworking.S2CRegistration<?> reg : TroveNetworking.s2cRegistrations()) {
-            applyS2C(event, reg);
+            applyS2C(event, this.modId, reg);
         }
     }
 
     @SuppressWarnings("unchecked")
     private static <T extends CustomPacketPayload> void applyC2S(
             RegisterPayloadHandlersEvent event,
+            String modId,
             TroveNetworking.C2SRegistration<?> raw) {
         TroveNetworking.C2SRegistration<T> reg = (TroveNetworking.C2SRegistration<T>) raw;
         IPayloadHandler<T> handler = (payload, context) ->
                 context.enqueueWork(() -> reg.handler().handle(payload, (ServerPlayer) context.player()));
-        event.registrar("trove").playToServer(
+        event.registrar(modId).playToServer(
                 reg.type(),
                 (StreamCodec<? super RegistryFriendlyByteBuf, T>) reg.codec(),
                 handler);
@@ -52,11 +58,12 @@ public final class NeoForgeNetworkingBridge implements TroveNetworking.Bridge {
     @SuppressWarnings("unchecked")
     private static <T extends CustomPacketPayload> void applyS2C(
             RegisterPayloadHandlersEvent event,
+            String modId,
             TroveNetworking.S2CRegistration<?> raw) {
         TroveNetworking.S2CRegistration<T> reg = (TroveNetworking.S2CRegistration<T>) raw;
         IPayloadHandler<T> handler = (payload, context) ->
                 context.enqueueWork(() -> reg.handler().handle(payload));
-        event.registrar("trove").playToClient(
+        event.registrar(modId).playToClient(
                 reg.type(),
                 (StreamCodec<? super RegistryFriendlyByteBuf, T>) reg.codec(),
                 handler);

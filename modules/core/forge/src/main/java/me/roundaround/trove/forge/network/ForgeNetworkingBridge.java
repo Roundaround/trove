@@ -23,8 +23,12 @@ public final class ForgeNetworkingBridge implements TroveNetworking.Bridge {
     private final List<TroveNetworking.S2CRegistration<?>> pendingS2C = new ArrayList<>();
     @SuppressWarnings("rawtypes")
     private volatile Channel channel;
+    private volatile String modId;
 
     public void register(FMLJavaModLoadingContext context) {
+        // Namespace the transport channel per consumer: two mods each bundling their own relocated copy
+        // of Trove would otherwise both build a "trove:main" channel and collide on that global id.
+        this.modId = context.getContainer().getModId();
         TroveNetworking.bootstrap(this);
 
         FMLCommonSetupEvent.getBus(context.getModBusGroup())
@@ -54,7 +58,7 @@ public final class ForgeNetworkingBridge implements TroveNetworking.Bridge {
     @SuppressWarnings("unchecked")
     private void buildChannel() {
         PayloadFlow<RegistryFriendlyByteBuf, CustomPacketPayload> flow = ChannelBuilder
-                .named(Identifier.fromNamespaceAndPath("trove", "main"))
+                .named(Identifier.fromNamespaceAndPath(this.modId, "main"))
                 .optional()
                 .payloadChannel()
                 .play()

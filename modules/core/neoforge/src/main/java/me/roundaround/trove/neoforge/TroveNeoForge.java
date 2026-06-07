@@ -2,7 +2,6 @@ package me.roundaround.trove.neoforge;
 
 import me.roundaround.trove.env.Env;
 import me.roundaround.trove.event.ClientLifecycle;
-import me.roundaround.trove.neoforge.client.NeoForgeHudBridge;
 import me.roundaround.trove.neoforge.client.NeoForgeKeyBindingsBridge;
 import me.roundaround.trove.neoforge.event.NeoForgeEventBridge;
 import me.roundaround.trove.neoforge.network.NeoForgeNetworkingBridge;
@@ -43,12 +42,6 @@ public final class TroveNeoForge {
 
         new NeoForgeNetworkingBridge().register(modBus, container.getModId());
         NeoForgeKeyBindingsBridge.register(modBus);
-        // HUD lives in the client-only rendering API; install the dispatcher strategy on the client
-        // only, so TroveHud.enable(modId) is a no-op (and links no client class) on a dedicated server.
-        // The consumer claims its own <modId>:hud slot via TroveHud.enable(modId) from its @Mod ctor.
-        if (FMLEnvironment.getDist() == Dist.CLIENT) {
-            NeoForgeHudBridge.install(modBus);
-        }
 
         modBus.addListener(FMLClientSetupEvent.class, event -> ClientLifecycle.dispatchStart());
 

@@ -2,7 +2,6 @@ package me.roundaround.trove.forge;
 
 import me.roundaround.trove.env.Env;
 import me.roundaround.trove.event.ClientLifecycle;
-import me.roundaround.trove.forge.client.ForgeHudBridge;
 import me.roundaround.trove.forge.client.ForgeKeyBindingsBridge;
 import me.roundaround.trove.forge.event.ForgeEventBridge;
 import me.roundaround.trove.forge.network.ForgeNetworkingBridge;
@@ -41,12 +40,6 @@ public final class TroveForge {
 
         new ForgeNetworkingBridge().register(context);
         ForgeKeyBindingsBridge.register();
-        // HUD lives in the client-only rendering API; install the dispatcher strategy on the client
-        // only, so TroveHud.enable(modId) is a no-op (and links no client class) on a dedicated server.
-        // The consumer claims its own <modId>:hud slot via TroveHud.enable(modId) from its @Mod ctor.
-        if (FMLEnvironment.dist == Dist.CLIENT) {
-            ForgeHudBridge.install();
-        }
 
         // FMLClientSetupEvent is fired on the mod BusGroup, CLIENT-only.
         // getBus(...) is safe to call on either side; the listener fires

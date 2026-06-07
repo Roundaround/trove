@@ -3,7 +3,6 @@ package me.roundaround.trove.fabric;
 import me.roundaround.allay.api.Entrypoint;
 import me.roundaround.trove.env.Env;
 import me.roundaround.trove.event.ServerLifecycle;
-import me.roundaround.trove.fabric.client.FabricHudBridge;
 import me.roundaround.trove.fabric.client.FabricKeyBindingsBridge;
 import me.roundaround.trove.fabric.network.FabricNetworkingBridge;
 import me.roundaround.trove.fabric.resource.FabricBuiltinResourcePackBridge;
@@ -36,13 +35,6 @@ public final class TroveFabricEntrypoint implements ModInitializer {
 
         new FabricNetworkingBridge().register();
         FabricKeyBindingsBridge.register();
-
-        // HudElementRegistry lives in the client-only fabric-rendering API, so only touch it client-side.
-        // Installs the dispatcher strategy; a consumer claims its own <modId>:hud slot via
-        // TroveHud.enable(modId) from its client entrypoint.
-        if (envType == EnvType.CLIENT) {
-            FabricHudBridge.install();
-        }
 
         // Server-started signal for the game-test harness (TR-024). fabric-api's
         // ServerLifecycleEvents is already a core/fabric dep (FabricPathAccessor

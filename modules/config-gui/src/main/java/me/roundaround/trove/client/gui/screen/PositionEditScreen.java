@@ -45,7 +45,7 @@ public abstract class PositionEditScreen extends ConfigOptionSubScreen<Position,
         .defaultOffAxisContentAlignCenter()
         .alignSelfRight()
         .alignSelfBottom();
-    super.placeActionRow(this.bottomRight);
+    this.placeControls(this.bottomRight);
 
     this.mover = this.createMover();
     this.placeMover(this.mover);
@@ -215,6 +215,16 @@ public abstract class PositionEditScreen extends ConfigOptionSubScreen<Position,
 
   protected void placeMover(LinearLayoutWidget mover) {
     this.bottomRight.add(mover);
+  }
+
+  /**
+   * Positions the container that holds the directional movers and the action row (back/reset).
+   * Defaults to the bottom-right corner, matching {@link ConfigOptionSubScreen}'s action-row
+   * placement. Subclasses that draw a bottom-anchored preview (e.g. a hotbar) can override this to
+   * move the whole control cluster clear of it; the container's own alignment may be re-set here.
+   */
+  protected void placeControls(LinearLayoutWidget controls) {
+    super.placeActionRow(controls);
   }
 
   @Override

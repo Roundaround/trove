@@ -1,0 +1,14 @@
+{
+  "pack": {
+    "description": "Trove game-test harness (test-only, never shipped)",
+    "pack_format": 84,
+    "min_format": [
+      84,
+      0
+    ],
+    "max_format": [
+      84,
+      0
+    ]
+  }
+}

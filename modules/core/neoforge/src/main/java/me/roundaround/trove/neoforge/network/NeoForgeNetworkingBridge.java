@@ -49,7 +49,7 @@ public final class NeoForgeNetworkingBridge implements TroveNetworking.Bridge {
         TroveNetworking.C2SRegistration<T> reg = (TroveNetworking.C2SRegistration<T>) raw;
         IPayloadHandler<T> handler = (payload, context) ->
                 context.enqueueWork(() -> reg.handler().handle(payload, (ServerPlayer) context.player()));
-        event.registrar(modId).playToServer(
+        event.registrar(modId).optional().playToServer(
                 reg.type(),
                 (StreamCodec<? super RegistryFriendlyByteBuf, T>) reg.codec(),
                 handler);
@@ -63,7 +63,7 @@ public final class NeoForgeNetworkingBridge implements TroveNetworking.Bridge {
         TroveNetworking.S2CRegistration<T> reg = (TroveNetworking.S2CRegistration<T>) raw;
         IPayloadHandler<T> handler = (payload, context) ->
                 context.enqueueWork(() -> reg.handler().handle(payload));
-        event.registrar(modId).playToClient(
+        event.registrar(modId).optional().playToClient(
                 reg.type(),
                 (StreamCodec<? super RegistryFriendlyByteBuf, T>) reg.codec(),
                 handler);

@@ -15,7 +15,7 @@ import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.common.NeoForge;
 
-// Trove SPEC §5.1: NeoForge-side core bootstrap. Previously self-registered
+// NeoForge-side core bootstrap. Previously self-registered
 // via @Mod("trove_neoforge_core") + a sidecar neoforge.mods.toml, which made
 // the library show up as its own loaded mod in the consumer's runtime. The
 // library is now a pure (non-@Mod) bootstrap utility: each consumer mod's
@@ -45,9 +45,9 @@ public final class TroveNeoForge {
 
         modBus.addListener(FMLClientSetupEvent.class, event -> ClientLifecycle.dispatchStart());
 
-        // The game-test harness (TR-024) no longer hooks in here: trove-core
-        // stopped kicking it off under AL-051 / TR-026, when trove-gametest
-        // became its own loader-discoverable test-only mod that self-starts.
+        // The game-test harness no longer hooks in here: trove-core stopped
+        // kicking it off when trove-gametest became its own loader-discoverable
+        // test-only mod that self-starts.
         // The ServerStarted dispatch the (relocated) ServerTestRunner arms on is
         // still registered on the game bus by NeoForgeEventBridge above.
     }

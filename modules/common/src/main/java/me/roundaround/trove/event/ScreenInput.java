@@ -6,13 +6,13 @@ import net.minecraft.client.input.KeyEvent;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-// Trove SPEC §5.1: keyboard/mouse hook at the Screen layer. Loader-side
-// glue invokes dispatch(...) from a Screen-facing mixin (Fabric) or from
-// NeoForge's ScreenEvent hook; consumer mods only ever call subscribe(...).
+// Keyboard/mouse hook at the Screen layer. Loader-side glue invokes
+// dispatch(...) from a Screen-facing mixin (Fabric) or from NeoForge's
+// ScreenEvent hook; consumer mods only ever call subscribe(...).
 //
 // References net.minecraft.client.gui.screens.Screen and
 // net.minecraft.client.input.KeyEvent — both Mojang types and therefore
-// loader-neutral per SPEC §2.1.
+// loader-neutral.
 public final class ScreenInput {
     private static final List<Handler> HANDLERS = new CopyOnWriteArrayList<>();
 

@@ -3,7 +3,7 @@ package me.roundaround.trove.event;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-// Trove SPEC §5.1: coarse client-lifecycle event surface. Loader-side glue
+// Coarse client-lifecycle event surface. Loader-side glue
 // invokes the dispatch* methods at the appropriate moments; consumer mods
 // only ever interact with subscribe*. The dispatch API is public so loader
 // subprojects in different packages (me.roundaround.trove.fabric.*,

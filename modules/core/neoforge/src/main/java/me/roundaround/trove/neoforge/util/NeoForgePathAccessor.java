@@ -7,7 +7,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.nio.file.Path;
 
-// Trove SPEC §5.1: NeoForge-side PathAccessor. Resolves game/config dirs
+// NeoForge-side PathAccessor. Resolves game/config dirs
 // via FML's FMLPaths and tracks the world directory across server lifecycle
 // events fed in by TroveNeoForgeMod's event bridge.
 public final class NeoForgePathAccessor implements PathAccessor {

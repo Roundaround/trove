@@ -14,7 +14,7 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.loader.api.FabricLoader;
 
-// Trove SPEC §5.1: Fabric-side core bootstrap. Registers the loader-neutral
+// Fabric-side core bootstrap. Registers the loader-neutral
 // abstractions (Env, PathAccessor, BuiltinResourcePack) before any consumer
 // code runs. ClientLifecycle / ScreenInput dispatch wiring happens via
 // mixins in me.roundaround.trove.fabric.mixin.* — those classes call the
@@ -36,12 +36,11 @@ public final class TroveFabricEntrypoint implements ModInitializer {
         new FabricNetworkingBridge().register();
         FabricKeyBindingsBridge.register();
 
-        // Server-started signal for the game-test harness (TR-024). fabric-api's
+        // Server-started signal for the game-test harness. fabric-api's
         // ServerLifecycleEvents is already a core/fabric dep (FabricPathAccessor
         // uses SERVER_STOPPED). Kept even though trove-core no longer kicks off
-        // the harness (AL-051 / TR-026: trove-gametest self-starts as its own
-        // mod) — the (relocated) gametest ServerTestRunner still arms on this
-        // dispatch.
+        // the harness (trove-gametest self-starts as its own mod) — the
+        // (relocated) gametest ServerTestRunner still arms on this dispatch.
         ServerLifecycleEvents.SERVER_STARTED.register(ServerLifecycle::dispatchServerStarted);
     }
 

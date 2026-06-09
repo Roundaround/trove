@@ -13,7 +13,7 @@ import net.minecraftforge.event.server.ServerStoppedEvent;
 
 import java.util.function.Predicate;
 
-// Trove SPEC §5.1: Forge-side event bridge — analog of NeoForgeEventBridge.
+// Forge-side event bridge — analog of NeoForgeEventBridge.
 // Forge 26.1's event API exposes a static BUS field on each event type;
 // addListener(Consumer) attaches a non-cancelling listener, addListener
 // with a Predicate attaches a maybe-cancelling listener (true → cancel).

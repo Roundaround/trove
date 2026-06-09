@@ -3,7 +3,7 @@
   "id": "trove-fabric-core",
   "version": "1.0.0+26.1",
   "name": "Trove (Fabric) — core",
-  "description": "Cross-cutting utilities and adapters used by every Trove module. Stripped at consumer bundle time per Allay SPEC §5.4 step 5.",
+  "description": "Cross-cutting utilities and adapters used by every Trove module. Stripped at consumer bundle time.",
   "license": "MIT",
   "environment": "*",
   "entrypoints": {

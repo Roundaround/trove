@@ -4,8 +4,8 @@ import me.roundaround.trove.gametest.GameTestLauncher;
 import net.fabricmc.api.ModInitializer;
 
 /**
- * Fabric entrypoint for the {@code trovegametest} test-only mod (AL-051 /
- * TR-026). Discovered via this module's hand-authored {@code fabric.mod.json}
+ * Fabric entrypoint for the {@code trovegametest} test-only mod. Discovered
+ * via this module's hand-authored {@code fabric.mod.json}
  * (libraryMode → Allay's manifest patcher is off, so the committed manifest is
  * authoritative). {@link #onInitialize()} runs at mod construction — well
  * before the title screen dispatches {@code ClientLifecycle.onStart} — and

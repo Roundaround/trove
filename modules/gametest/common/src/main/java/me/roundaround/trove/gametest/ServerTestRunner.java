@@ -12,9 +12,9 @@ import net.minecraft.server.MinecraftServer;
  * vanilla's, not reimplemented). The registry hook is done reflectively because
  * the {@code net.minecraft.gametest.framework} registration entry point shifts
  * between MC snapshots; the command trigger uses the stable {@code Commands}
- * API. Structured JUnit-XML collection of vanilla's results is a follow-up
- * (TR-025) — today the per-test outcome shows in the server log, and the run
- * exits when the configured timeout elapses.
+ * API. Structured JUnit-XML collection of vanilla's results is a follow-up —
+ * today the per-test outcome shows in the server log, and the run exits when
+ * the configured timeout elapses.
  */
 final class ServerTestRunner {
     private static volatile boolean ran;
@@ -42,7 +42,7 @@ final class ServerTestRunner {
         });
 
         // The vanilla gametests run over server ticks; give them the configured
-        // budget, then exit. (Structured pass/fail collection is TR-025.)
+        // budget, then exit.
         Thread watcher = new Thread(() -> {
             try {
                 Thread.sleep(Math.max(5, settings.timeoutSeconds) * 1000L);

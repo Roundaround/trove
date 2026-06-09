@@ -2,7 +2,7 @@
 
 A shared library for Minecraft mods on **Minecraft 26.1+**, consumed as a binary JAR and folded into the consumer mod's namespace by [Allay](../allay/README.md)'s library-bundling pipeline. Trove is the successor to [RoundaLib](../roundalib/) — re-architected from scratch around official Mojang mappings, loader-agnostic public APIs, and binary-only consumption.
 
-> **Status:** v1.0.0, pre-first-public-release. Every module ships on Fabric, NeoForge, and Forge — `core` per-loader, the rest loader-neutral — plus a BOM, end-to-end validated through [`../examplemod/`](../examplemod/). Outstanding work tracked in the workspace [`TASKS.md`](../claude-workdir/TASKS.md) under `TR-NNN`.
+> **Status:** v1.0.0, pre-first-public-release. Every module ships on Fabric, NeoForge, and Forge — `core` per-loader, the rest loader-neutral — plus a BOM, end-to-end validated through [`../examplemod/`](../examplemod/).
 
 ## Modules
 
@@ -18,11 +18,9 @@ A shared library for Minecraft mods on **Minecraft 26.1+**, consumed as a binary
 
 `core` publishes once per loader (`me.roundaround:trove-{fabric,neoforge,forge}-core`); every other module is loader-neutral and publishes a single JAR (`me.roundaround:trove-{module}`). A POM-only `me.roundaround:trove-bom` pins the matching versions.
 
-Full public-API enumeration in [`SPEC.md`](SPEC.md) §5.
-
 ## Architectural commitments
 
-These rules override everything else ([`SPEC.md`](SPEC.md) §2):
+These rules override everything else:
 
 1. **No loader types in the public API.** `net.fabricmc.*`, `net.neoforged.*`, `net.minecraftforge.*`, `EnvType`, `Dist`, and event-bus types never appear on a public method signature, return type, or field. Loader-specific glue lives in `:fabric:` / `:neoforge:` / `:forge:` source sets, behind the loader-neutral API surface.
 2. **Binary-JAR consumption only.** Trove is never extracted into the consumer's source set. Allay reads the binary off the `troveBundle` configuration, scans bytecode, merges resources, and relocates via Shadow.
@@ -67,9 +65,9 @@ Allay then, at the consumer's build:
 
 End result: two consumer mods bundling different Trove versions never collide in a shared JVM, and the mod loader sees only the consumer's manifest — Trove is invisible.
 
-Full consumption contract in [`SPEC.md`](SPEC.md) §6; the integration showcase at [`../examplemod/`](../examplemod/) exercises every Trove module on all three loaders.
+The integration showcase at [`../examplemod/`](../examplemod/) exercises every Trove module on all three loaders.
 
-> **Future plumbing rename:** Allay's `troveBundle` configuration becomes a generic `libBundle` (workspace `TASKS.md` ). Migration is mechanical — change the configuration name in the consumer's `dependencies { … }` block. Trove's published coordinates are unchanged.
+> **Future plumbing rename:** Allay's `troveBundle` configuration becomes a generic `libBundle`. Migration is mechanical — change the configuration name in the consumer's `dependencies { … }` block. Trove's published coordinates are unchanged.
 
 ## Data generation
 
@@ -167,7 +165,7 @@ dependencies {
 - **NeoForge** — every module ships its NeoForge axis. Loader-side glue uses `IEventBus` lifecycle hooks and the `@Mod` entrypoint. Mixin runtime is the same SpongePowered Mixin as Fabric, so common-source-set accessor mixins (e.g. `GuiGraphicsExtractorAccessor` in `gui`) work on NeoForge unchanged.
 - **Forge** — Forge 26.1+'s event bus has converged toward NeoForge's, so the Forge-side glue is structurally a near-mirror of the NeoForge subprojects (same `@Mod` constructor shape, same `IEventBus` hooks). Co-equal with Fabric + NeoForge as a v1 target.
 
-The `observables` and `network` modules are pure Java + pure Mojang and compile to bytecode-identical content across all three loaders — they exist per-loader only to satisfy Trove's single-loader-per-build invariant ([`SPEC.md`](SPEC.md) §3.5).
+The `observables` and `network` modules are pure Java + pure Mojang and compile to bytecode-identical content across all three loaders — they exist per-loader only to satisfy Trove's single-loader-per-build invariant.
 
 ## Layout
 
@@ -199,10 +197,8 @@ There is no `publishMod` workflow at the Trove level — Trove is a library, not
 
 ## See also
 
-- [`SPEC.md`](SPEC.md) — full design contract (modules, public APIs, consumption model, build & publication, predecessor migration).
 - [`MIGRATION.md`](MIGRATION.md) — step-by-step guide for consumer mods upgrading from legacy RoundaLib to Trove (Gradle plugin swap, library_id property, package rename, replaced events).
 - [`CLAUDE.md`](CLAUDE.md) — repo-local agent guidance.
-- [`../claude-workdir/TASKS.md`](../claude-workdir/TASKS.md) — workspace task list; Trove items under `TR-NNN`.
 - [`../allay/README.md`](../allay/README.md) — the Gradle plugin that builds Trove and bundles it into consumer mods.
 - [`../examplemod/`](../examplemod/) — multi-loader integration example exercising every Trove module across all three loaders.
 - [`../roundalib/`](../roundalib/) — Trove's legacy predecessor (Fabric-only, read-only reference).

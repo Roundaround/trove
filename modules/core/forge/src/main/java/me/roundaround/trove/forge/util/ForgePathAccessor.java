@@ -8,7 +8,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.nio.file.Path;
 
-// Trove SPEC §5.1: Forge-side PathAccessor — direct mirror of NeoForge's.
+// Forge-side PathAccessor — direct mirror of NeoForge's.
 // Forge 26.1's FMLPaths surface (GAMEDIR / CONFIGDIR) matches NeoForge's;
 // the world directory is tracked via lifecycle events delivered by
 // ForgeEventBridge.

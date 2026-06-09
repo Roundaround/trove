@@ -2,7 +2,7 @@ package me.roundaround.trove.env;
 
 import org.jetbrains.annotations.Nullable;
 
-// Trove SPEC §5.1: loader-neutral runtime-side enum. Replaces every
+// Loader-neutral runtime-side enum. Replaces every
 // EnvType / Dist reference downstream. Loader bootstrap calls bootstrap()
 // once at mod init; consumers see only Env.current().
 public enum Env {

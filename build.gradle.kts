@@ -1,7 +1,7 @@
-// Root build for Trove (SPEC §3.1). Allay is NOT applied at the root —
+// Root build for Trove. Allay is NOT applied at the root —
 // every (module, loader) subproject applies it on its own. The root build
 // owns one thing the subprojects can't (because it references all of them):
-// the `me.roundaround:trove-bom` POM-only artifact (SPEC §3.3, §7.1).
+// the `me.roundaround:trove-bom` POM-only artifact.
 
 plugins {
     // First-class Gradle BOM support: declares a `javaPlatform` software
@@ -15,29 +15,29 @@ plugins {
 // Root coordinates. The BOM publication below overrides artifactId to
 // "trove-bom"; group + version are shared with the module artifacts so
 // `me.roundaround:trove-bom:{mod_version}+{minecraft_version}` matches the
-// rest of the publication graph (SPEC §3.3).
+// rest of the publication graph.
 group = (properties["group_id"] ?: "me.roundaround").toString()
 version = "${properties["mod_version"]}+${properties["minecraft_version"]}"
 
-// SPEC §3.3 BOM contract: every (loader, module) pair pinned at the current
+// BOM contract: every (loader, module) pair pinned at the current
 // release version. Consumers do `platform(me.roundaround:trove-bom:V+MC)` on
-// their `troveBundle` configuration (Allay SPEC §4.1 / §5.4 wire this
-// automatically from `library.version`), then declare per-module deps
+// their `troveBundle` configuration (Allay wires this automatically from
+// `library.version`), then declare per-module deps
 // without versions:
 //   "troveBundle"("me.roundaround:trove-config-gui")
 //   "troveBundle"("me.roundaround:trove-network")
 // The BOM resolves each to the matching `{version}+{minecraft_version}`.
 //
-// Per-TR-003 + TR-017, the BOM constrains a mix of per-loader coords
+// The BOM constrains a mix of per-loader coords
 // (trove-{loader}-{module}) and loader-neutral coords (trove-{module}).
 // Lists must stay in sync with `settings.gradle.kts`.
 //
-// Loader scope (SPEC §1.1): Fabric, NeoForge, and Forge are all first-class
+// Loader scope: Fabric, NeoForge, and Forge are all first-class
 // v1 targets. The BOM emits 13 entries — 2 per-loader modules
 // (`core`, `gametest`) × 3 loaders (6) + 7 loader-neutral modules.
 // (Bumped from 9 to 10 when the loader-neutral `datagen` module landed; to 11
-// when `gametest` landed loader-neutral — TR-024; to 13 when `gametest` moved
-// to the per-loader axis as a discoverable test-only mod — AL-051 / TR-026.)
+// when `gametest` landed loader-neutral; to 13 when `gametest` moved
+// to the per-loader axis as a discoverable test-only mod.)
 private val perLoaderModules = listOf("core", "gametest")
 private val loaderNeutralModules = listOf("common", "observables", "network", "config", "gui", "config-gui", "datagen")
 private val troveLoaders = listOf("fabric", "neoforge", "forge")
@@ -69,8 +69,8 @@ publishing {
         }
     }
 
-    // Repo registration mirrors Allay's subproject convention (SPEC §5.8 of
-    // Allay): the RoundaroundMaven remote is only registered when both
+    // Repo registration mirrors Allay's subproject convention: the RoundaroundMaven
+    // remote is only registered when both
     // credentials are present, so a credentials-free `publishToMavenLocal`
     // still works for development. CI / release runs supply real creds via
     // -PselfHostedMavenUser=… -PselfHostedMavenPass=… and the
@@ -97,10 +97,8 @@ tasks.register("publishAll") {
     description = "Publish all 14 Trove artifacts to the Roundaround Maven repository: " +
             "the 13 module JARs plus the trove-bom POM-only artifact."
     // 13 module JARs = 2 per-loader modules (core, gametest) × 3 loaders (6) +
-    // 7 loader-neutral modules. (The earlier 20/21 figures were stale from the
-    // pre-TR-017 all-per-loader era; corrected here alongside the gametest
-    // per-loader move — AL-051 / TR-026. dependsOn uses subprojects.map, so the
-    // task graph is always exact regardless of this comment.)
+    // 7 loader-neutral modules. dependsOn uses subprojects.map, so the
+    // task graph is always exact regardless of this comment.
     // Per-subproject Maven publish tasks. Allay's PublishingConfigurator
     // names them `publish{PubName}PublicationTo{RepoName}Repository` with
     // PubName="maven" and RepoName="RoundaroundMaven" → single "Repository"
@@ -121,7 +119,7 @@ tasks.register("publishAll") {
     dependsOn("publishBomPublicationToRoundaroundMavenRepository")
 }
 
-// SPEC §5.3 + Allay SPEC §5.3.1 contract verification (Trove TASKS T2).
+// POM contract verification.
 //
 // Allay's library-mode scope override routes every dep that would otherwise
 // land on `implementation` (the launcher coord, Fabric installer-listed
@@ -136,8 +134,8 @@ tasks.register("publishAll") {
 // `PublishingConfigurator` when Maven credentials are set), then asserts:
 //   1. No `<dependency>` block names a known loader / game / mixin group.
 //   2. Inter-Trove-module deps (`me.roundaround:trove-*`) DO appear at
-//      compile scope (proves the SPEC §3.4 `api(project(...))` graph
-//      survived all the way through to the POM).
+//      compile scope (proves the `api(project(...))` graph survived all
+//      the way through to the POM).
 //
 // Run with stub credentials so maven-publish gets applied:
 //   ./gradlew checkPomHygiene -PselfHostedMavenUser=stub -PselfHostedMavenPass=stub
@@ -160,7 +158,7 @@ val pomTargets: List<Pair<String, String>> = subprojects.map { sub ->
 
 tasks.register("checkPomHygiene") {
     group = "verification"
-    description = "Generate every subproject's published POM and assert none carry loader / game / sponge-mixin deps (SPEC §5.3.1 contract)."
+    description = "Generate every subproject's published POM and assert none carry loader / game / sponge-mixin deps (contract verification)."
 
     // Verification task only — inspects POMs at runtime via closure capture of
     // script-class state. CC reuse buys nothing here (the work is the same on
@@ -220,7 +218,7 @@ tasks.register("checkPomHygiene") {
                 appendLine("`troveBundle` resolution closures:")
                 findings.forEach { appendLine(it) }
                 appendLine()
-                appendLine("Allay's library-mode override (SPEC §5.3.1) routes these onto")
+                appendLine("Allay's library-mode override routes these onto")
                 appendLine("compileOnly + testCompileOnly + testRuntimeOnly so they never reach")
                 appendLine("`apiElements` or `runtimeElements`. Confirm the upstream Allay plugin")
                 appendLine("is up to date (in `../allay/`, run `./gradlew :plugin:publishToMavenLocal`).")

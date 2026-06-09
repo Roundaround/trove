@@ -8,7 +8,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.nio.file.Path;
 
-// Trove SPEC §5.1: Fabric-side PathAccessor. Resolves game / config dirs
+// Fabric-side PathAccessor. Resolves game / config dirs
 // via FabricLoader and tracks the world directory across server lifecycle
 // events. Registered with PathAccessor.bootstrap(...) by
 // TroveFabricEntrypoint at mod init.

@@ -7,7 +7,7 @@ import java.util.Arrays;
  * enum so it satisfies {@link EnumValue} (i18n key + ordering helpers) for
  * the config-gui cycle-control surface. Named to match the underlying
  * vanilla type ({@code GameType}, not the Yarn-flavored {@code GameMode}
- * the predecessor used) per the TR-016 audit.
+ * the predecessor used).
  */
 public enum GameType implements EnumValue<GameType> {
   SURVIVAL(net.minecraft.world.level.GameType.SURVIVAL),

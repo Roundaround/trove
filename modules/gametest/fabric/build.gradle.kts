@@ -1,14 +1,14 @@
-// trove-fabric-gametest (AL-051 / TR-026): the Fabric face of the game-test
-// harness. Under Allay's Option-B uniform shaded dev/test runs the consumer
-// and its bundled Trove run RELOCATED, so the harness can no longer be reached
-// by trove-core's old reflective hop — it ships as its OWN loader-discoverable,
-// test-only mod (hand-authored fabric.mod.json + a thin ModInitializer) that
-// Allay relocates into the consumer namespace and stages into run/mods.
+// trove-fabric-gametest: the Fabric face of the game-test harness. Under
+// Allay's Option-B uniform shaded dev/test runs the consumer and its bundled
+// Trove run RELOCATED, so the harness can no longer be reached by trove-core's
+// old reflective hop — it ships as its OWN loader-discoverable, test-only mod
+// (hand-authored fabric.mod.json + a thin ModInitializer) that Allay relocates
+// into the consumer namespace and stages into run/mods.
 //
 // The loader-neutral runner/driver classes (GameTestLauncher, ClientTestRunner,
 // ServerTestRunner, ClientWorld, …) live in the shared modules/gametest/common
 // tree and are compiled into each loader jar via the srcDir below; only the
-// entrypoint here carries loader imports (SPEC §1.4 / §3.1).
+// entrypoint here carries loader imports.
 
 plugins {
     id("me.roundaround.allay")

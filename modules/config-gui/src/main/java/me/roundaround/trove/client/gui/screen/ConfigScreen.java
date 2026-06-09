@@ -99,7 +99,7 @@ public class ConfigScreen extends Screen {
    * Wire the save button's {@code active} flag to the aggregate validity of
    * every contained {@link Control}. A change in any control's validity fires
    * the subscription and recomputes the {@code allMatch(Control::isValid)}
-   * aggregate (TR-012). When the list is empty (no option controls on screen)
+   * aggregate. When the list is empty (no option controls on screen)
    * the save button is left enabled, matching the previous behavior.
    */
   protected void wireSaveButtonValidity() {

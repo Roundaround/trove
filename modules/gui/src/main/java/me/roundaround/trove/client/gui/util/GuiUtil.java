@@ -651,11 +651,10 @@ public final class GuiUtil {
   }
 
   // GuiGraphicsExtractor.ScissorStack is package-private in MC 26.1, so a Mixin
-  // @Accessor can't return it without an access widener — and Allay forbids those
-  // (allay/TASKS.md "Out-of-scope"). Reflection here, with cached Field + Method,
-  // gets the same data without a loader-runtime visibility hack. Both lookups are
-  // performed against deobfuscated 26.1+ names; obfuscated game versions are
-  // explicitly out of scope (Trove SPEC §1.2).
+  // @Accessor can't return it without an access widener — and access wideners are
+  // explicitly out of scope. Reflection here, with cached Field + Method, gets the
+  // same data without a loader-runtime visibility hack. Both lookups are performed
+  // against deobfuscated 26.1+ names; obfuscated game versions are out of scope.
   private static volatile Field scissorStackField;
   private static volatile Method scissorStackPeekMethod;
 

@@ -1,5 +1,5 @@
 # Trove version catalog. Allay owns the toolchain — there is no fabric-loom,
-# NeoGradle, or ModDevGradle entry here (Trove SPEC §1.1, §4.1).
+# NeoGradle, or ModDevGradle entry here.
 
 [versions]
 allay = "0.1.0-SNAPSHOT"

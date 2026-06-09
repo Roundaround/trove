@@ -169,8 +169,7 @@ The internal package hierarchies (`config.option`, `client.gui.layout.linear`, `
 The class names and shapes inside each module are largely unchanged
 between RoundaLib v4.x and Trove v1.0.0 — the rename is mechanical
 for the bulk of the API. A short list of *actual* breaking changes
-that need attention follows; for the full enumeration see
-[`SPEC.md` §8](SPEC.md).
+that need attention follows.
 
 ### Replaced events
 
@@ -282,8 +281,7 @@ grep `me.roundaround.roundalib` and continue the rename pass.
 
 ## Adding NeoForge or Forge after migration
 
-This is a separate, larger change with its own tracking under
-[workspace `TASKS.md`](../claude-workdir/TASKS.md) / .
+This is a separate, larger change.
 The short version: convert your single-project layout into a
 multi-subproject layout with `fabric/`, `neoforge/`, `forge/`, and
 a non-project `common/` source folder that each loader subproject's
@@ -295,11 +293,6 @@ only loader-specific config.
 
 ## Reference
 
-- [`SPEC.md` §8](SPEC.md) — full enumeration of removed/replaced
-  features from RoundaLib, including the rationale for each
-  removal.
-- [`SPEC.md` §1.3](SPEC.md) — the rename map (group / package /
-  asset namespace / mixin config naming).
 - [`README.md`](README.md) — Trove's consumer-facing overview.
 - [`../allay/README.md`](../allay/README.md) — the Gradle plugin
   that builds Trove and bundles it into consumer mods. The

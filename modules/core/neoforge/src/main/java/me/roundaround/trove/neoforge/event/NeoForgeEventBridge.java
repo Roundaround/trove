@@ -15,7 +15,7 @@ import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 
-// Trove SPEC §5.1: NeoForge-side event bridge. Subscribes to NeoForge's
+// NeoForge-side event bridge. Subscribes to NeoForge's
 // native event surface and fans events into Trove's loader-neutral
 // ClientLifecycle / ScreenInput dispatchers. Loader-internal — consumer
 // code never references this class.

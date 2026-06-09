@@ -1,5 +1,4 @@
-// Trove SPEC §3.1 / §4.1 / §5.4: loader-neutral gui module (TR-017,
-// follow-on to TR-003). All bytecode references only net.minecraft.client.*
+// Loader-neutral gui module. All bytecode references only net.minecraft.client.*
 // + Mojang Brigadier + our own loader-neutral common surface; the mixin
 // class (GuiGraphicsExtractorAccessor) targets Mojang classes that are
 // uniform across all three loaders in MC 26.1+. The historical
@@ -12,9 +11,8 @@
 //
 // Mixin config registration in loader-neutral mode: the JAR ships
 // `trove-gui.mixins.json` at the root with no per-loader manifest to
-// reference it. Allay's LibraryMixinExtractor's TR-017 manifest-free
-// path globs `*.mixins.json` at the JAR root and folds each into the
-// consumer's manifest at bundle time.
+// reference it. Allay's LibraryMixinExtractor globs `*.mixins.json` at
+// the JAR root and folds each into the consumer's manifest at bundle time.
 //
 // Interface-injection metadata (@InjectedInterface on LayoutElementExt)
 // is read directly from the published JAR's bytecode by the bytecode scanner's scanner

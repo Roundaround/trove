@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 
-// Trove SPEC §5.1 (TR-024): coarse server-lifecycle event surface, the
+// Coarse server-lifecycle event surface, the
 // dedicated-server analog of {@link ClientLifecycle}. Loader-side glue invokes
 // the dispatch* methods at the appropriate moments; consumer code only ever
 // interacts with subscribe*. Added for the game-test harness, whose headless

@@ -7,7 +7,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-// Trove SPEC §5.1: loader-neutral abstraction over the runtime's game-dir /
+// Loader-neutral abstraction over the runtime's game-dir /
 // config-dir resolution. Implementation provided per loader and registered
 // at loader bootstrap via PathAccessor.bootstrap(impl). Consumer mods never
 // call bootstrap directly.

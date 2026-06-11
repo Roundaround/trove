@@ -29,7 +29,8 @@ public final class TroveForge {
     }
 
     public static void bootstrap(FMLJavaModLoadingContext context) {
-        Env.bootstrap(FMLEnvironment.dist == Dist.CLIENT ? Env.CLIENT : Env.SERVER);
+        boolean client = FMLEnvironment.dist == Dist.CLIENT;
+        Env.bootstrap(client ? Env.CLIENT : Env.SERVER);
 
         ForgePathAccessor pathAccessor = new ForgePathAccessor();
         PathAccessor.bootstrap(pathAccessor);
@@ -39,7 +40,11 @@ public final class TroveForge {
         new ForgeBuiltinResourcePackBridge().register();
 
         new ForgeNetworkingBridge().register(context);
-        ForgeKeyBindingsBridge.register();
+        // Client-only: loading the bridge resolves net.minecraft.client.KeyMapping,
+        // absent on a dedicated server. Lazy class-loading skips it when client is false.
+        if (client) {
+            ForgeKeyBindingsBridge.register();
+        }
 
         // FMLClientSetupEvent is fired on the mod BusGroup, CLIENT-only.
         // getBus(...) is safe to call on either side; the listener fires

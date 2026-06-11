@@ -34,7 +34,11 @@ public final class TroveFabricEntrypoint implements ModInitializer {
         BuiltinResourcePack.bootstrap(new FabricBuiltinResourcePackBridge());
 
         new FabricNetworkingBridge().register();
-        FabricKeyBindingsBridge.register();
+        // Client-only: loading the bridge resolves net.minecraft.client.KeyMapping,
+        // absent on a dedicated server. Lazy class-loading skips it on the server.
+        if (envType == EnvType.CLIENT) {
+            FabricKeyBindingsBridge.register();
+        }
 
         // Server-started signal for the game-test harness. fabric-api's
         // ServerLifecycleEvents is already a core/fabric dep (FabricPathAccessor

@@ -31,7 +31,8 @@ public final class TroveNeoForge {
     }
 
     public static void bootstrap(IEventBus modBus, ModContainer container) {
-        Env.bootstrap(FMLEnvironment.getDist() == Dist.CLIENT ? Env.CLIENT : Env.SERVER);
+        boolean client = FMLEnvironment.getDist() == Dist.CLIENT;
+        Env.bootstrap(client ? Env.CLIENT : Env.SERVER);
 
         NeoForgePathAccessor pathAccessor = new NeoForgePathAccessor();
         PathAccessor.bootstrap(pathAccessor);
@@ -41,7 +42,11 @@ public final class TroveNeoForge {
         new NeoForgeBuiltinResourcePackBridge().register(modBus);
 
         new NeoForgeNetworkingBridge().register(modBus, container.getModId());
-        NeoForgeKeyBindingsBridge.register(modBus);
+        // Client-only: loading the bridge resolves net.minecraft.client.KeyMapping,
+        // absent on a dedicated server. Lazy class-loading skips it when client is false.
+        if (client) {
+            NeoForgeKeyBindingsBridge.register(modBus);
+        }
 
         modBus.addListener(FMLClientSetupEvent.class, event -> ClientLifecycle.dispatchStart());
 

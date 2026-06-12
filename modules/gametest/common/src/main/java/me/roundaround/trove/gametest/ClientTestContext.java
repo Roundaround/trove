@@ -6,15 +6,19 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.events.ContainerEventHandler;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -22,6 +26,7 @@ import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 /**
  * The driver handed to every {@link ClientGameTest}. Owns the test-thread ⇄
@@ -44,6 +49,7 @@ public final class ClientTestContext {
     private volatile int ticks;
     private final int timeoutTicks;
     private Subscription tickSubscription;
+    private final List<Runnable> cleanups = new ArrayList<>();
 
     ClientTestContext(int timeoutSeconds) {
         this.timeoutTicks = Math.max(20, timeoutSeconds * 20);
@@ -208,6 +214,29 @@ public final class ClientTestContext {
                 && mc.getSingleplayerServer() == null, 20 * 30);
     }
 
+    /**
+     * Register {@code restore} to run after the current test finishes — pass or fail. Use it to undo
+     * state a test mutates outside the throwaway world (e.g. a config flag), so the restore isn't
+     * lost on an assertion failure the way a trailing line would be. Restores run LIFO; a throwing
+     * restore is logged and the rest still run. The runner drains these before the per-test
+     * title-screen reset.
+     */
+    public void onCleanup(Runnable restore) {
+        cleanups.add(restore);
+    }
+
+    /** Drain the registered {@link #onCleanup} restores (LIFO, best-effort). Called by the runner per test. */
+    void runCleanups() {
+        for (int i = cleanups.size() - 1; i >= 0; i--) {
+            try {
+                cleanups.get(i).run();
+            } catch (RuntimeException e) {
+                System.err.println("[trove-gametest] cleanup restore failed: " + e);
+            }
+        }
+        cleanups.clear();
+    }
+
     // ------------------------------------------------------------------
     // Screen / UI driving (works on any screen, in-world or menu)
     // ------------------------------------------------------------------
@@ -234,7 +263,7 @@ public final class ClientTestContext {
                 throw new GameTestAssertionException(
                         "clickButton(" + index + "): screen has " + widgets.size() + " widgets");
             }
-            clickWidget(widgets.get(index));
+            pressWidget(widgets.get(index), 0);
         });
     }
 
@@ -247,7 +276,7 @@ public final class ClientTestContext {
         runOnClient(mc -> {
             for (AbstractWidget widget : widgetsOf(mc.screen)) {
                 if (label.equals(widget.getMessage().getString())) {
-                    clickWidget(widget);
+                    pressWidget(widget, 0);
                     return;
                 }
             }
@@ -261,6 +290,47 @@ public final class ClientTestContext {
         clickButton(Component.translatable(key).getString());
     }
 
+    /**
+     * Every widget of {@code type} in the open screen's widget tree (recursive, so widgets nested
+     * inside layouts / panels are found). Order is depth-first by {@link Screen#children()}. Lets a
+     * test reach an icon-only button (empty {@code getMessage()}) that {@link #clickButton(String)}
+     * can't, then filter to the one it wants.
+     */
+    public <T extends AbstractWidget> List<T> widgets(Class<T> type) {
+        return computeOnClient(mc -> {
+            List<T> out = new ArrayList<>();
+            if (mc.screen != null) {
+                collectWidgets(mc.screen.children(), type, out);
+            }
+            return out;
+        });
+    }
+
+    /** The single widget of {@code type} on the open screen; fails if there are zero or more than one. */
+    public <T extends AbstractWidget> T widget(Class<T> type) {
+        List<T> all = widgets(type);
+        if (all.size() != 1) {
+            throw new GameTestAssertionException(
+                    "widget(" + type.getSimpleName() + "): expected exactly 1 but found " + all.size());
+        }
+        return all.get(0);
+    }
+
+    /** Click {@code widget} (no modifiers) — works on any reachable button, not just by label / index. */
+    public void clickWidget(AbstractWidget widget) {
+        clickWidget(widget, Set.of());
+    }
+
+    /**
+     * Click {@code widget} with {@code modifiers} held — e.g. {@code Set.of(Modifier.CTRL)} for a
+     * Ctrl+click. The modifiers ride on the synthetic click event, so a modifier-aware widget reads
+     * them back via {@code input.hasControlDown()} etc.
+     */
+    public void clickWidget(AbstractWidget widget, Set<Modifier> modifiers) {
+        int bits = Modifier.bits(modifiers);
+        runOnClient(mc -> pressWidget(widget, bits));
+    }
+
     /** Assert the open screen is an instance of {@code screenClass}. */
     public void assertScreen(Class<? extends Screen> screenClass) {
         runOnClient(mc -> {
@@ -269,6 +339,22 @@ public final class ClientTestContext {
                         "expected screen " + screenClass.getSimpleName() + " but was " + screenName(mc.screen));
             }
         });
+    }
+
+    /**
+     * Snapshot some state, run {@code action}, snapshot again, and fail if it changed — the "do X,
+     * assert nothing moved" no-op check. The supplier is read twice; pass something that returns a
+     * value-comparable copy (e.g. {@link ClientWorld#getInventoryItem},
+     * {@link ClientWorld#containerSnapshot}). {@link ItemStack} and {@code List<ItemStack>} compare
+     * by value (item + count + components); anything else by {@link Objects#equals}.
+     */
+    public <T> void assertUnchanged(Supplier<T> snapshot, Runnable action) {
+        T before = snapshot.get();
+        action.run();
+        T after = snapshot.get();
+        if (!snapshotsEqual(before, after)) {
+            throw new GameTestAssertionException("assertUnchanged: state changed (" + before + " -> " + after + ")");
+        }
     }
 
     /** Save a screenshot under {@code run/screenshots/}; returns its path. */
@@ -285,6 +371,37 @@ public final class ClientTestContext {
     // Internals
     // ------------------------------------------------------------------
 
+    private static <T extends AbstractWidget> void collectWidgets(
+            List<? extends GuiEventListener> children, Class<T> type, List<T> out) {
+        for (GuiEventListener child : children) {
+            if (type.isInstance(child)) {
+                out.add(type.cast(child));
+            }
+            if (child instanceof ContainerEventHandler container) {
+                collectWidgets(container.children(), type, out);
+            }
+        }
+    }
+
+    /** Value-equal for {@link ItemStack} / {@code List<ItemStack>}, {@link Objects#equals} otherwise. */
+    private static boolean snapshotsEqual(Object a, Object b) {
+        if (a instanceof ItemStack sa && b instanceof ItemStack sb) {
+            return ItemStack.matches(sa, sb);
+        }
+        if (a instanceof List<?> la && b instanceof List<?> lb) {
+            if (la.size() != lb.size()) {
+                return false;
+            }
+            for (int i = 0; i < la.size(); i++) {
+                if (!snapshotsEqual(la.get(i), lb.get(i))) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        return Objects.equals(a, b);
+    }
+
     private static List<AbstractWidget> widgetsOf(Screen screen) {
         List<AbstractWidget> widgets = new ArrayList<>();
         if (screen == null) {
@@ -298,15 +415,14 @@ public final class ClientTestContext {
         return widgets;
     }
 
-    private static void clickWidget(AbstractWidget widget) {
+    private static void pressWidget(AbstractWidget widget, int modifiers) {
         // MC 26.1's input rework routes mouseClicked through a MouseButtonEvent;
-        // for the buttons / cycle-buttons this harness targets, invoke the
-        // action directly via AbstractButton#onPress (same effect, no synthetic
-        // event needed).
+        // for the buttons / cycle-buttons this harness targets, invoke the action
+        // directly via AbstractButton#onPress (same effect, no synthetic event
+        // needed). The modifier bits ride on the MouseButtonInfo, so a widget that
+        // reads input.hasControlDown() etc. sees them without a real key held down.
         if (widget instanceof AbstractButton button) {
-            // MC 26.1 onPress takes the triggering input; a synthetic left-click
-            // (button 0, no modifiers) is the headless equivalent of a mouse press.
-            button.onPress(new MouseButtonInfo(0, 0));
+            button.onPress(new MouseButtonInfo(0, modifiers));
             return;
         }
         throw new GameTestAssertionException(

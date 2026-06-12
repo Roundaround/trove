@@ -7,9 +7,12 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Predicate;
 
 /**
@@ -60,6 +63,68 @@ public final class ClientMenu {
                 }
             }
             return -1;
+        });
+    }
+
+    /** The stack in menu slot {@code index} (a live read; {@link ItemStack#EMPTY} if the slot is empty). */
+    public ItemStack stack(int index) {
+        return context.computeOnClient(mc -> {
+            AbstractContainerMenu menu = menu(mc);
+            if (index < 0 || index >= menu.slots.size()) {
+                throw new GameTestAssertionException("stack(" + index + "): menu has " + menu.slots.size() + " slots");
+            }
+            return menu.slots.get(index).getItem();
+        });
+    }
+
+    /** The number of slots in the open menu (container slots first, then the player inventory). */
+    public int slotCount() {
+        return context.computeOnClient(mc -> menu(mc).slots.size());
+    }
+
+    /** A copy of every slot's stack, in menu-slot order — a snapshot to diff or assert over. */
+    public List<ItemStack> snapshot() {
+        return context.computeOnClient(mc -> {
+            AbstractContainerMenu menu = menu(mc);
+            List<ItemStack> out = new ArrayList<>(menu.slots.size());
+            for (Slot slot : menu.slots) {
+                out.add(slot.getItem().copy());
+            }
+            return out;
+        });
+    }
+
+    /** Indices of every slot whose stack matches {@code predicate} ({@link #findSlot} returns only the first). */
+    public List<Integer> findSlots(Predicate<ItemStack> predicate) {
+        return context.computeOnClient(mc -> {
+            AbstractContainerMenu menu = menu(mc);
+            List<Integer> out = new ArrayList<>();
+            for (int i = 0; i < menu.slots.size(); i++) {
+                ItemStack stack = menu.slots.get(i).getItem();
+                if (!stack.isEmpty() && predicate.test(stack)) {
+                    out.add(i);
+                }
+            }
+            return out;
+        });
+    }
+
+    /** Total count of {@code item} across every slot in the open menu. */
+    public int count(Item item) {
+        return count(stack -> stack.getItem() == item);
+    }
+
+    /** Total count across every slot whose stack matches {@code predicate}. */
+    public int count(Predicate<ItemStack> predicate) {
+        return context.computeOnClient(mc -> {
+            int total = 0;
+            for (Slot slot : menu(mc).slots) {
+                ItemStack stack = slot.getItem();
+                if (!stack.isEmpty() && predicate.test(stack)) {
+                    total += stack.getCount();
+                }
+            }
+            return total;
         });
     }
 

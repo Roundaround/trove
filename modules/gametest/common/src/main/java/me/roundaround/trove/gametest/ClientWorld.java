@@ -2,9 +2,11 @@ package me.roundaround.trove.gametest;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import me.roundaround.trove.mixin.KeyMappingAccessor;
+import me.roundaround.trove.network.TroveNetworking;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
@@ -12,11 +14,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stat;
+import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -28,12 +32,15 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
@@ -353,6 +360,26 @@ public final class ClientWorld implements AutoCloseable {
         return new ClientMenu(context);
     }
 
+    /**
+     * Right-click {@code target} to open its menu (horse / llama / villager / any entity-backed
+     * container), wait until the matching {@link AbstractContainerScreen} is up, and return a
+     * {@link ClientMenu} driver. Drives the same entity-interaction path as {@link #useItemOn(Entity)},
+     * so the target need only be within interaction range — pair with {@link #nearestEntity} or a
+     * {@link #summon} handle to grab it.
+     */
+    public ClientMenu openMenu(Entity target, Class<? extends AbstractContainerScreen<?>> screenClass) {
+        useItemOn(target);
+        context.waitForScreen(screenClass);
+        return new ClientMenu(context);
+    }
+
+    /** Press the inventory key, wait for the {@link InventoryScreen}, and return a {@link ClientMenu} over it. */
+    public ClientMenu openInventory() {
+        clickKey(mc -> mc.options.keyInventory);
+        context.waitForScreen(InventoryScreen.class);
+        return new ClientMenu(context);
+    }
+
     /** Attack {@code target} once (server-authoritative) and swing the main hand. */
     public void attack(Entity target) {
         context.runOnClient(mc -> {
@@ -513,14 +540,16 @@ public final class ClientWorld implements AutoCloseable {
                 + to.getX() + " " + to.getY() + " " + to.getZ() + " " + blockId);
     }
 
-    /** Summon {@code type} centred on {@code pos}. */
-    public void summon(EntityType<?> type, BlockPos pos) {
+    /** Summon {@code type} centred on {@code pos} and return the spawned entity once it syncs to the client. */
+    public <E extends Entity> E summon(EntityType<E> type, BlockPos pos) {
         summon(idOf(type), pos);
+        return requireSpawned(type, pos);
     }
 
-    /** Summon {@code type} centred on {@code pos} with SNBT {@code nbt} (e.g. "{NoAI:1b}"). */
-    public void summon(EntityType<?> type, BlockPos pos, String nbt) {
+    /** Summon {@code type} centred on {@code pos} with SNBT {@code nbt} (e.g. "{NoAI:1b}"), returning the spawned entity. */
+    public <E extends Entity> E summon(EntityType<E> type, BlockPos pos, String nbt) {
         summon(idOf(type), pos, nbt);
+        return requireSpawned(type, pos);
     }
 
     /** Replace the player's main-hand item with one {@code item}. */
@@ -537,6 +566,71 @@ public final class ClientWorld implements AutoCloseable {
      */
     public void setMainHandItem(ItemStack stack) {
         runOnServerPlayer(player -> player.setItemInHand(InteractionHand.MAIN_HAND, stack.copy()));
+    }
+
+    // ------------------------------------------------------------------
+    // Inventory / container by slot index (authoritative server side)
+    // ------------------------------------------------------------------
+
+    /**
+     * Set player main-inventory slot {@code slot} (0–8 hotbar, 9–35 grid) to {@code stack} — set
+     * directly (as a copy) on the authoritative server player, so component-laden stacks ride along
+     * (matching {@link #setMainHandItem(ItemStack)}). Use this to seed a precise layout that
+     * {@link #give} (append-only) and {@link #setEquipment} (hands/armor only) can't express.
+     */
+    public void setInventoryItem(int slot, ItemStack stack) {
+        runOnServerPlayer(player -> player.getInventory().setItem(slot, stack.copy()));
+    }
+
+    /** A copy of the stack in player main-inventory slot {@code slot} (0–35). */
+    public ItemStack getInventoryItem(int slot) {
+        return computeOnServerPlayer(player -> player.getInventory().getItem(slot).copy());
+    }
+
+    /** A copy of player main-inventory slots 0–35, in order — a snapshot to diff or assert over. */
+    public List<ItemStack> inventorySnapshot() {
+        return computeOnServerPlayer(player -> {
+            List<ItemStack> out = new ArrayList<>(36);
+            for (int i = 0; i < 36; i++) {
+                out.add(player.getInventory().getItem(i).copy());
+            }
+            return out;
+        });
+    }
+
+    /** Set slot {@code slot} of the container block-entity at {@code pos} to {@code stack} (a copy). */
+    public void setContainerItem(BlockPos pos, int slot, ItemStack stack) {
+        runOnServer(server -> {
+            Container container = containerAt(server, pos);
+            container.setItem(slot, stack.copy());
+            container.setChanged();
+        });
+    }
+
+    /** A copy of every slot of the container block-entity at {@code pos}, in order. */
+    public List<ItemStack> containerSnapshot(BlockPos pos) {
+        Object[] box = new Object[1];
+        runOnServer(server -> {
+            Container container = containerAt(server, pos);
+            List<ItemStack> out = new ArrayList<>(container.getContainerSize());
+            for (int i = 0; i < container.getContainerSize(); i++) {
+                out.add(container.getItem(i).copy());
+            }
+            box[0] = out;
+        });
+        @SuppressWarnings("unchecked")
+        List<ItemStack> result = (List<ItemStack>) box[0];
+        return result;
+    }
+
+    private static Container containerAt(MinecraftServer server, BlockPos pos) {
+        ServerPlayer player = firstPlayer(server);
+        BlockEntity blockEntity = player.level().getBlockEntity(pos);
+        if (!(blockEntity instanceof Container container)) {
+            throw new GameTestAssertionException("no container block-entity at " + pos.toShortString()
+                    + " (found " + (blockEntity == null ? "nothing" : blockEntity.getClass().getSimpleName()) + ")");
+        }
+        return container;
     }
 
     /** Replace the player's off-hand item with one {@code item}. */
@@ -608,6 +702,43 @@ public final class ClientWorld implements AutoCloseable {
         @SuppressWarnings("unchecked")
         T result = (T) box[0];
         return result;
+    }
+
+    /**
+     * Block until a client-driven action has round-tripped to the server and back: wait for the
+     * integrated server to advance two full ticks (the first handles a just-sent C2S packet, the
+     * second packs any resulting state change into the S2C sync), then one client tick to apply
+     * that sync. Replaces the blind {@code waitTicks(3)} every custom-C2S test hand-tunes with a
+     * deterministic barrier.
+     */
+    public void settle() {
+        MinecraftServer server = context.computeOnClient(Minecraft::getSingleplayerServer);
+        if (server == null) {
+            // No integrated server in play; fall back to a fixed budget.
+            context.waitTicks(3);
+            return;
+        }
+        int start = serverTick(server);
+        int waited = 0;
+        while (serverTick(server) - start < 2) {
+            if (waited++ > 60) {
+                throw new GameTestAssertionException("settle: integrated server did not advance");
+            }
+            context.waitTick();
+        }
+        context.waitTick();
+    }
+
+    /** Send {@code payload} to the server via Trove networking, then {@link #settle()} for the round-trip. */
+    public void send(CustomPacketPayload payload) {
+        context.runOnClient(mc -> TroveNetworking.sendToServer(payload));
+        settle();
+    }
+
+    private int serverTick(MinecraftServer server) {
+        int[] box = new int[1];
+        runOnServer(s -> box[0] = s.getTickCount());
+        return box[0];
     }
 
     /** The current value of {@code stat} on the authoritative server-side player. */
@@ -861,6 +992,44 @@ public final class ClientWorld implements AutoCloseable {
 
     private static String idOf(BlockState state) {
         return BlockStateParser.serialize(state);
+    }
+
+    /**
+     * Poll the client level until an entity of {@code type} appears near {@code pos} (the just-run
+     * summon command syncs the new entity over the next tick or two), then return it. Fails if none
+     * shows up within the budget.
+     */
+    private <E extends Entity> E requireSpawned(EntityType<E> type, BlockPos pos) {
+        Vec3 center = Vec3.atCenterOf(pos);
+        int waited = 0;
+        while (true) {
+            E found = context.computeOnClient(mc -> {
+                if (mc.level == null) {
+                    return null;
+                }
+                E best = null;
+                double bestSq = 4.0 * 4.0;
+                for (Entity entity : mc.level.entitiesForRendering()) {
+                    if (entity.getType() == type) {
+                        double distSq = entity.distanceToSqr(center);
+                        if (distSq <= bestSq) {
+                            bestSq = distSq;
+                            @SuppressWarnings("unchecked")
+                            E typed = (E) entity;
+                            best = typed;
+                        }
+                    }
+                }
+                return best;
+            });
+            if (found != null) {
+                return found;
+            }
+            if (waited++ >= 40) {
+                throw new GameTestAssertionException("summon: no " + idOf(type) + " appeared near " + pos.toShortString());
+            }
+            context.waitTick();
+        }
     }
 
     private static ServerPlayer firstPlayer(MinecraftServer server) {

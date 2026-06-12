@@ -121,6 +121,8 @@ final class ClientTestRunner {
      * down must not abort the rest of the suite.
      */
     private static void cleanup(ClientTestContext context) {
+        // Run any test-registered restores (config flags, etc.) before tearing the world down.
+        context.runCleanups();
         try {
             context.returnToTitle();
         } catch (RuntimeException e) {

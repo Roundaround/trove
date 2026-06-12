@@ -633,6 +633,28 @@ public final class ClientWorld implements AutoCloseable {
         return container;
     }
 
+    /** Set ender-chest slot {@code slot} (0–26) to {@code stack} (a copy) on the authoritative server player. */
+    public void setEnderChestItem(int slot, ItemStack stack) {
+        runOnServerPlayer(player -> player.getEnderChestInventory().setItem(slot, stack.copy()));
+    }
+
+    /** A copy of the stack in ender-chest slot {@code slot} (0–26). */
+    public ItemStack getEnderChestItem(int slot) {
+        return computeOnServerPlayer(player -> player.getEnderChestInventory().getItem(slot).copy());
+    }
+
+    /** A copy of all ender-chest slots, in order — a snapshot to diff or assert over. */
+    public List<ItemStack> enderChestSnapshot() {
+        return computeOnServerPlayer(player -> {
+            Container enderChest = player.getEnderChestInventory();
+            List<ItemStack> out = new ArrayList<>(enderChest.getContainerSize());
+            for (int i = 0; i < enderChest.getContainerSize(); i++) {
+                out.add(enderChest.getItem(i).copy());
+            }
+            return out;
+        });
+    }
+
     /** Replace the player's off-hand item with one {@code item}. */
     public void setOffHandItem(Item item) { setOffHandItem(idOf(item)); }
 

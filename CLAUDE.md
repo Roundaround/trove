@@ -4,15 +4,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Repository state
 
-This repo is **mid-implementation**. The skeleton and all six module ports (`observables`, `core`, `network`, `gui`, `config`, `config-gui`) are landed on the **Fabric + NeoForge axis**, plus cross-cutting wiring and end-to-end consumer validation. The **Forge axis** is queued as the next implementation batch. (Earlier revisions of this file described the repo as "pre-implementation"; that wording is stale.)
+This repo implements the Trove shared library across several modules (loader-neutral abstractions plus per-loader bootstrap). Exactly which modules, loader axes, and Minecraft versions are currently landed — and whether any loader is temporarily ahead of or behind the others while its upstream toolchain catches up to a new MC release — evolves over time. `SPEC.md` and the workspace [`TASKS.md`](../claude-workdir/TASKS.md) are the source of truth on current state. (Earlier revisions of this file called the repo "pre-implementation" / "mid-implementation"; that wording is stale.)
 
 The architecture below overrides any habits carried over from RoundaLib (the predecessor library being replaced; sibling checkout at `../roundalib/`).
 
 ## What Trove is
 
-Trove is a shared Minecraft mod library targeting **Minecraft 26.1+ on Fabric, NeoForge, and Forge — all three loaders are first-class v1 targets**. 26.1 is the floor because it is the first version whose runtime classes ship deobfuscated — **Trove supports no obfuscated Minecraft versions**, and the absence of mappings/intermediary/remap/access-widener tooling is a deliberate consequence.
-
-> **26.2 line: Forge is temporarily deferred.** The current release is `1.2.0+26.2`, built on **Fabric + NeoForge only** — no upstream Forge 26.2 build exists yet (latest Forge is `26.1.2-64.0.9`), so its game artifact can't be resolved. The `forge` subprojects are still in-tree but unregistered: `"forge"` was dropped from `loaders` in `settings.gradle.kts` and from `troveLoaders` in `build.gradle.kts`. To restore Forge once it ships 26.2, re-add `"forge"` to both lists and bump `modules/{core,gametest}/forge/gradle.properties` `loader_version`. Forge remains a co-equal target on the 26.1 line. All three loaders are still the design intent. It is the successor to RoundaLib and is intentionally re-architected to:
+Trove is a shared Minecraft mod library targeting **Minecraft 26.1+ on Fabric, NeoForge, and Forge — all three loaders are first-class v1 targets**. 26.1 is the floor because it is the first version whose runtime classes ship deobfuscated — **Trove supports no obfuscated Minecraft versions**, and the absence of mappings/intermediary/remap/access-widener tooling is a deliberate consequence. It is the successor to RoundaLib and is intentionally re-architected to:
 
 - Have a **loader-agnostic public API** at `me.roundaround.trove.*` — no `net.fabricmc.*`, `net.neoforged.*`, `net.minecraftforge.*`, `EnvType`, `Dist`, or event-bus types may appear on a public method signature.
 - Be **built by Allay** (sibling project at `../allay/`) running in `configureForLibrary()` mode. Trove introduces no toolchain plugin of its own and **does not use fabric-loom or NeoGradle/ModDevGradle/ForgeGradle directly** — Allay provides the toolchain.

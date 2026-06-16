@@ -233,6 +233,11 @@ public class LinearLayoutWidget extends SizableLayoutWidget {
     this.getChildren().forEach(consumer);
   }
 
+  @Override
+  public void removeChildren() {
+    this.clearChildren();
+  }
+
   private void calculateContentDimensions() {
     this.contentWidth = switch (this.flowAxis) {
       case HORIZONTAL -> this.getMainContentDimension(CellWidget::getWidth);

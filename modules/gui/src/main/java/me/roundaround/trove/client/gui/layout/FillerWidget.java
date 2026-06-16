@@ -30,6 +30,11 @@ public class FillerWidget extends SizableLayoutWidget {
   }
 
   @Override
+  public void removeChildren() {
+    // A filler holds no children.
+  }
+
+  @Override
   public void visitWidgets(Consumer<AbstractWidget> consumer) {
   }
 }

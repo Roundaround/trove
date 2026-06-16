@@ -10,7 +10,9 @@ The architecture below overrides any habits carried over from RoundaLib (the pre
 
 ## What Trove is
 
-Trove is a shared Minecraft mod library targeting **Minecraft 26.1+ on Fabric, NeoForge, and Forge — all three loaders are first-class v1 targets**. 26.1 is the floor because it is the first version whose runtime classes ship deobfuscated — **Trove supports no obfuscated Minecraft versions**, and the absence of mappings/intermediary/remap/access-widener tooling is a deliberate consequence. It is the successor to RoundaLib and is intentionally re-architected to:
+Trove is a shared Minecraft mod library targeting **Minecraft 26.1+ on Fabric, NeoForge, and Forge — all three loaders are first-class v1 targets**. 26.1 is the floor because it is the first version whose runtime classes ship deobfuscated — **Trove supports no obfuscated Minecraft versions**, and the absence of mappings/intermediary/remap/access-widener tooling is a deliberate consequence.
+
+> **26.2 line: Forge is temporarily deferred.** The current release is `1.2.0+26.2`, built on **Fabric + NeoForge only** — no upstream Forge 26.2 build exists yet (latest Forge is `26.1.2-64.0.9`), so its game artifact can't be resolved. The `forge` subprojects are still in-tree but unregistered: `"forge"` was dropped from `loaders` in `settings.gradle.kts` and from `troveLoaders` in `build.gradle.kts`. To restore Forge once it ships 26.2, re-add `"forge"` to both lists and bump `modules/{core,gametest}/forge/gradle.properties` `loader_version`. Forge remains a co-equal target on the 26.1 line. All three loaders are still the design intent. It is the successor to RoundaLib and is intentionally re-architected to:
 
 - Have a **loader-agnostic public API** at `me.roundaround.trove.*` — no `net.fabricmc.*`, `net.neoforged.*`, `net.minecraftforge.*`, `EnvType`, `Dist`, or event-bus types may appear on a public method signature.
 - Be **built by Allay** (sibling project at `../allay/`) running in `configureForLibrary()` mode. Trove introduces no toolchain plugin of its own and **does not use fabric-loom or NeoGradle/ModDevGradle/ForgeGradle directly** — Allay provides the toolchain.

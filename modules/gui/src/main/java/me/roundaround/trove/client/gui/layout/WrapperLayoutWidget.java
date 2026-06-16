@@ -42,6 +42,11 @@ public class WrapperLayoutWidget<T extends LayoutElement> extends SizableLayoutW
     consumer.accept(this.widget);
   }
 
+  @Override
+  public void removeChildren() {
+    // The single wrapped widget is final and structural to this wrapper; nothing to remove.
+  }
+
   public static <T extends LayoutElement> Builder<T> builder(T widget) {
     return new Builder<>(widget);
   }

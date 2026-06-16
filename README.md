@@ -2,7 +2,7 @@
 
 A shared library for Minecraft mods on **Minecraft 26.1+**, consumed as a binary JAR and folded into the consumer mod's namespace by [Allay](../allay/README.md)'s library-bundling pipeline. Trove is the successor to [RoundaLib](../roundalib/) — re-architected from scratch around official Mojang mappings, loader-agnostic public APIs, and binary-only consumption.
 
-> **Status:** v1.1.0, pre-first-public-release. Every module ships on Fabric, NeoForge, and Forge — `core` per-loader, the rest loader-neutral — plus a BOM, end-to-end validated through [`../examplemod/`](../examplemod/).
+> **Status:** v1.2.0+26.2, pre-first-public-release. On the 26.2 line Trove ships on **Fabric and NeoForge** — `core` per-loader, the rest loader-neutral — plus a BOM. **Forge is deferred for 26.2** until an upstream Forge 26.2 build exists (the `forge` subprojects remain in-tree but unregistered); it stays a co-equal target on 26.1 and returns to 26.2 when Forge ships.
 
 ## Modules
 
@@ -42,7 +42,7 @@ plugins {
 
 allay {
   library {
-    version.set("1.1.0")    // pins trove-bom on troveBundle as a `platform`
+    version.set("1.2.0")    // pins trove-bom on troveBundle as a `platform`
     perLoader.set(true)     // resolves trove-{module} → trove-{loader}-{module}
   }
 }
@@ -163,7 +163,7 @@ dependencies {
 
 - **Fabric** — the historical home loader (RoundaLib was Fabric-only). Every module's Fabric-side glue is the reference shape: class tweakers, screen-input mixins, `fabric.mod.json` entrypoints under `modules/{module}/fabric/`.
 - **NeoForge** — every module ships its NeoForge axis. Loader-side glue uses `IEventBus` lifecycle hooks and the `@Mod` entrypoint. Mixin runtime is the same SpongePowered Mixin as Fabric, so common-source-set accessor mixins (e.g. `GuiGraphicsExtractorAccessor` in `gui`) work on NeoForge unchanged.
-- **Forge** — Forge 26.1+'s event bus has converged toward NeoForge's, so the Forge-side glue is structurally a near-mirror of the NeoForge subprojects (same `@Mod` constructor shape, same `IEventBus` hooks). Co-equal with Fabric + NeoForge as a v1 target.
+- **Forge** — Forge 26.1+'s event bus has converged toward NeoForge's, so the Forge-side glue is structurally a near-mirror of the NeoForge subprojects (same `@Mod` constructor shape, same `IEventBus` hooks). Co-equal with Fabric + NeoForge as a v1 target. **Deferred on the 26.2 line:** no upstream Forge 26.2 build exists yet, so the `forge` subprojects are temporarily dropped from `settings.gradle.kts` + the BOM loop in `build.gradle.kts`. Re-add `"forge"` to both lists and bump the `modules/{core,gametest}/forge` `loader_version` once Forge ships 26.2.
 
 The `observables` and `network` modules are pure Java + pure Mojang and compile to bytecode-identical content across all three loaders — they exist per-loader only to satisfy Trove's single-loader-per-build invariant.
 

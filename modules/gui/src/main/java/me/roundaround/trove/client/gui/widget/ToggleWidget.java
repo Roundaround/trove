@@ -176,6 +176,11 @@ public class ToggleWidget extends AbstractButton implements Layout {
   }
 
   @Override
+  public void removeChildren() {
+    // The internal layout is driven by this widget, not exposed as a layout child; nothing to remove.
+  }
+
+  @Override
   public void arrangeElements() {
     if (this.valueTextMapper != null && this.valueLabel != null) {
       this.valueLabel.setWidth(this.getValueWidth());

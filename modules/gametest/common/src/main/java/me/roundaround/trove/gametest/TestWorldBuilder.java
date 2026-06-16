@@ -164,8 +164,10 @@ public final class TestWorldBuilder {
                     true,
                     WorldDataConfiguration.DEFAULT);
             WorldOptions options = new WorldOptions(0L, false, false);
+            // MC 26.2 dropped WorldPresets.createFlatWorldDimensions; createTestWorldDimensions
+            // is the test-oriented flat successor.
             mc.createWorldOpenFlows().createFreshLevel(
-                    levelName, settings, options, WorldPresets::createFlatWorldDimensions, mc.screen);
+                    levelName, settings, options, WorldPresets::createTestWorldDimensions, mc.gui.screen());
         });
     }
 }

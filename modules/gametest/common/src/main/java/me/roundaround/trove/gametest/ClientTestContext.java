@@ -175,7 +175,7 @@ public final class ClientTestContext {
 
     /** Block until the open screen is an instance of {@code screenClass} (or the screen is cleared for {@code null}). */
     public void waitForScreen(Class<? extends Screen> screenClass) {
-        waitFor(mc -> screenClass == null ? mc.screen == null : screenClass.isInstance(mc.screen));
+        waitFor(mc -> screenClass == null ? mc.gui.screen() == null : screenClass.isInstance(mc.gui.screen()));
     }
 
     // ------------------------------------------------------------------
@@ -237,8 +237,8 @@ public final class ClientTestContext {
         runOnClient(mc -> {
             if (mc.getConnection() != null || mc.getSingleplayerServer() != null || mc.level != null) {
                 mc.disconnect(new TitleScreen(), false);
-            } else if (!(mc.screen instanceof TitleScreen)) {
-                mc.setScreen(new TitleScreen());
+            } else if (!(mc.gui.screen() instanceof TitleScreen)) {
+                mc.setScreenAndShow(new TitleScreen());
             }
         });
         // The disconnect above already blocked until the server shut down, so this
@@ -278,12 +278,12 @@ public final class ClientTestContext {
 
     /** The currently open screen, or null. */
     public Screen currentScreen() {
-        return computeOnClient(mc -> mc.screen);
+        return computeOnClient(mc -> mc.gui.screen());
     }
 
     /** Open the supplied screen. */
     public void setScreen(java.util.function.Supplier<Screen> screen) {
-        runOnClient(mc -> mc.setScreen(screen.get()));
+        runOnClient(mc -> mc.setScreenAndShow(screen.get()));
     }
 
     /**
@@ -293,7 +293,7 @@ public final class ClientTestContext {
      */
     public void clickButton(int index) {
         runOnClient(mc -> {
-            List<AbstractWidget> widgets = widgetsOf(mc.screen);
+            List<AbstractWidget> widgets = widgetsOf(mc.gui.screen());
             if (index < 0 || index >= widgets.size()) {
                 throw new GameTestAssertionException(
                         "clickButton(" + index + "): screen has " + widgets.size() + " widgets");
@@ -309,14 +309,14 @@ public final class ClientTestContext {
      */
     public void clickButton(String label) {
         runOnClient(mc -> {
-            for (AbstractWidget widget : widgetsOf(mc.screen)) {
+            for (AbstractWidget widget : widgetsOf(mc.gui.screen())) {
                 if (label.equals(widget.getMessage().getString())) {
                     pressWidget(widget, 0);
                     return;
                 }
             }
             throw new GameTestAssertionException(
-                    "clickButton(\"" + label + "\"): no widget with that label on " + screenName(mc.screen));
+                    "clickButton(\"" + label + "\"): no widget with that label on " + screenName(mc.gui.screen()));
         });
     }
 
@@ -334,8 +334,8 @@ public final class ClientTestContext {
     public <T extends AbstractWidget> List<T> widgets(Class<T> type) {
         return computeOnClient(mc -> {
             List<T> out = new ArrayList<>();
-            if (mc.screen != null) {
-                collectWidgets(mc.screen.children(), type, out);
+            if (mc.gui.screen() != null) {
+                collectWidgets(mc.gui.screen().children(), type, out);
             }
             return out;
         });
@@ -369,9 +369,9 @@ public final class ClientTestContext {
     /** Assert the open screen is an instance of {@code screenClass}. */
     public void assertScreen(Class<? extends Screen> screenClass) {
         runOnClient(mc -> {
-            if (!screenClass.isInstance(mc.screen)) {
+            if (!screenClass.isInstance(mc.gui.screen())) {
                 throw new GameTestAssertionException(
-                        "expected screen " + screenClass.getSimpleName() + " but was " + screenName(mc.screen));
+                        "expected screen " + screenClass.getSimpleName() + " but was " + screenName(mc.gui.screen()));
             }
         });
     }
@@ -395,8 +395,9 @@ public final class ClientTestContext {
     /** Save a screenshot under {@code run/screenshots/}; returns its path. */
     public Path screenshot(String name) {
         return computeOnClient(mc -> {
-            // MC 26.1: grab(gameDir, name, renderTarget, downscaleFactor, messageConsumer).
-            Screenshot.grab(mc.gameDirectory, name + ".png", mc.getMainRenderTarget(), 1, msg -> {
+            // MC 26.2: grab(gameDir, name, renderTarget, downscaleFactor, messageConsumer);
+            // the main render target moved off Minecraft onto GameRenderer.
+            Screenshot.grab(mc.gameDirectory, name + ".png", mc.gameRenderer.mainRenderTarget(), 1, msg -> {
             });
             return mc.gameDirectory.toPath().resolve("screenshots").resolve(name + ".png");
         });

@@ -42,7 +42,13 @@ val loaderNeutralModules = listOf("common", "observables", "network", "config", 
 // Fabric, NeoForge, and Forge are all first-class v1 loader
 // targets. The root build.gradle.kts BOM-constraint loops must stay in sync
 // with these lists.
-val loaders = listOf("fabric", "neoforge", "forge")
+//
+// FORGE DEFERRED for the 26.2 line: as of MC 26.2's release (2026-06-16) no
+// Forge 26.2-* build exists upstream (latest is 26.1.2-64.0.9), so its game
+// artifact can't be resolved. The forge subprojects stay in-tree but inert;
+// re-add "forge" here AND in build.gradle.kts troveLoaders, then bump the
+// modules/{core,gametest}/forge loader_version, once Forge ships 26.2.
+val loaders = listOf("fabric", "neoforge")
 
 // Project paths match the published mod_id (= archivesName) per subproject so
 // Gradle's variant-aware module identifier (group:name:version) is unique

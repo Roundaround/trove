@@ -69,6 +69,14 @@ public class ThreeSectionLayoutWidget extends SizableLayoutWidget {
   }
 
   @Override
+  public void removeChildren() {
+    this.header.removeChildren();
+    this.body.removeChildren();
+    this.footer.removeChildren();
+    this.nonPositioned.removeChildren();
+  }
+
+  @Override
   public void arrangeElements() {
     this.setDimensions(this.screen.width, this.screen.height);
     this.calculateBodyHeight();

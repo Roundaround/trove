@@ -52,6 +52,11 @@ public class GridWidget extends SizableLayoutWidget {
   }
 
   @Override
+  public void removeChildren() {
+    this.widgets.clear();
+  }
+
+  @Override
   public void arrangeElements() {
     int maxCount = this.getMaxCountForMainAxis();
     int main = 0;

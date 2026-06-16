@@ -99,6 +99,11 @@ public class FrameWidget extends DrawableWidget implements Layout {
   }
 
   @Override
+  public void removeChildren() {
+    // The framed widget is not exposed as a layout child (see visitChildren); nothing to remove.
+  }
+
+  @Override
   public void arrangeElements() {
     if (this.refSlot != null) {
       this.setBounds(IntRect.fromSlot(this.refSlot));

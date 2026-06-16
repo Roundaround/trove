@@ -97,6 +97,11 @@ public class NonPositioningLayoutWidget extends SizableLayoutWidget {
   }
 
   @Override
+  public void removeChildren() {
+    this.cells.clear();
+  }
+
+  @Override
   public void arrangeElements() {
     this.cells.forEach((cell) -> cell.onLayout(this));
     super.arrangeElements();

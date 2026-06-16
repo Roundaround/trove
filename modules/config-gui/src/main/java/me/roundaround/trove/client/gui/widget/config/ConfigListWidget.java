@@ -23,7 +23,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.resources.language.I18n;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 
 public class ConfigListWidget extends ParentElementEntryListWidget<ConfigListWidget.Entry> {
@@ -196,7 +196,8 @@ public class ConfigListWidget extends ParentElementEntryListWidget<ConfigListWid
 
       this.option = option;
 
-      this.tooltip = this.addDrawable(new TooltipWidget(buildTooltipLines(option, I18n::exists)));
+      this.tooltip = this.addDrawable(
+          new TooltipWidget(buildTooltipLines(option, (key) -> Language.getInstance().has(key))));
 
       this.layout = LinearLayoutWidget.horizontal(
           this.getContentLeft(), this.getContentTop(), this.getContentWidth(), this.getContentHeight())
@@ -237,8 +238,9 @@ public class ConfigListWidget extends ParentElementEntryListWidget<ConfigListWid
 
     /**
      * Build the ordered list of tooltip lines for an option's row. Pure and
-     * I18n-free so it can be unit-tested in a plain JVM: the caller injects the
-     * key-existence probe (production uses {@code I18n::exists}).
+     * key-lookup-free so it can be unit-tested in a plain JVM: the caller injects
+     * the key-existence probe (production uses {@code Language.getInstance()::has},
+     * since MC 26.2 dropped {@code I18n.exists}).
      *
      * <p>Ordering: label first, the description in the middle, the grey path
      * last. Description precedence:

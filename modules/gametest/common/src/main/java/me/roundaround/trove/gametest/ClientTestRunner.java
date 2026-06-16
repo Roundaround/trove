@@ -47,7 +47,7 @@ final class ClientTestRunner {
 
         // Let the client settle onto the title screen before driving anything.
         try {
-            context.waitFor(mc -> mc.screen != null || mc.level != null, 20 * 60);
+            context.waitFor(mc -> mc.gui.screen() != null || mc.level != null, 20 * 60);
         } catch (RuntimeException e) {
             System.err.println("[trove-gametest] client never reached a screen: " + e);
         }

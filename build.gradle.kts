@@ -33,14 +33,16 @@ version = "${properties["mod_version"]}+${properties["minecraft_version"]}"
 // Lists must stay in sync with `settings.gradle.kts`.
 //
 // Loader scope: Fabric, NeoForge, and Forge are all first-class
-// v1 targets. The BOM emits 13 entries — 2 per-loader modules
-// (`core`, `gametest`) × 3 loaders (6) + 7 loader-neutral modules.
-// (Bumped from 9 to 10 when the loader-neutral `datagen` module landed; to 11
-// when `gametest` landed loader-neutral; to 13 when `gametest` moved
-// to the per-loader axis as a discoverable test-only mod.)
+// v1 targets. With Forge DEFERRED for the 26.2 line (no upstream Forge 26.2
+// build exists yet — see settings.gradle.kts), the BOM emits 11 entries —
+// 2 per-loader modules (`core`, `gametest`) × 2 loaders (4) + 7 loader-neutral
+// modules. Restore "forge" below (→ 13 entries) once Forge ships 26.2.
+// (History: 9→10 when loader-neutral `datagen` landed; →11 when `gametest`
+// landed loader-neutral; →13 when `gametest` moved to the per-loader axis as a
+// discoverable test-only mod; →11 again when Forge was deferred for 26.2.)
 private val perLoaderModules = listOf("core", "gametest")
 private val loaderNeutralModules = listOf("common", "observables", "network", "config", "gui", "config-gui", "datagen")
-private val troveLoaders = listOf("fabric", "neoforge", "forge")
+private val troveLoaders = listOf("fabric", "neoforge")
 
 dependencies {
     constraints {
@@ -94,11 +96,11 @@ publishing {
 
 tasks.register("publishAll") {
     group = "publishing"
-    description = "Publish all 14 Trove artifacts to the Roundaround Maven repository: " +
-            "the 13 module JARs plus the trove-bom POM-only artifact."
-    // 13 module JARs = 2 per-loader modules (core, gametest) × 3 loaders (6) +
-    // 7 loader-neutral modules. dependsOn uses subprojects.map, so the
-    // task graph is always exact regardless of this comment.
+    description = "Publish all 12 Trove artifacts to the Roundaround Maven repository: " +
+            "the 11 module JARs plus the trove-bom POM-only artifact."
+    // 11 module JARs = 2 per-loader modules (core, gametest) × 2 loaders (4) +
+    // 7 loader-neutral modules (Forge deferred for 26.2). dependsOn uses
+    // subprojects.map, so the task graph is always exact regardless of this comment.
     // Per-subproject Maven publish tasks. Allay's PublishingConfigurator
     // names them `publish{PubName}PublicationTo{RepoName}Repository` with
     // PubName="maven" and RepoName="RoundaroundMaven" → single "Repository"

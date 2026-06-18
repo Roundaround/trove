@@ -2,7 +2,7 @@ package me.roundaround.trove.config;
 
 import me.roundaround.trove.env.Env;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.server.IntegratedServer;
 
 public enum ConnectedWorldContext {
   ANY, INTEGRATED_SERVER, DEDICATED_SERVER, NONE;
@@ -29,14 +29,26 @@ public enum ConnectedWorldContext {
     return context == NONE || context == INTEGRATED_SERVER;
   }
 
+  /**
+   * True when this client hosts an integrated server that has been opened to others (LAN / friends).
+   * Distinguishes a published host from true single player without changing {@link #isSinglePlayer()}.
+   */
+  public static boolean isOpenToOthers() {
+    if (Env.current() != Env.CLIENT) {
+      return false;
+    }
+
+    IntegratedServer server = Minecraft.getInstance().getSingleplayerServer();
+    return server != null && server.isPublished();
+  }
+
   public static ConnectedWorldContext getCurrent() {
     if (Env.current() != Env.CLIENT) {
       return NONE;
     }
 
     Minecraft client = Minecraft.getInstance();
-    ClientLevel level = client.level;
-    if (level == null) {
+    if (client.level == null) {
       return ConnectedWorldContext.NONE;
     }
 
@@ -44,10 +56,9 @@ public enum ConnectedWorldContext {
       return ConnectedWorldContext.INTEGRATED_SERVER;
     }
 
-    if (client.getCurrentServer() != null) {
-      return ConnectedWorldContext.DEDICATED_SERVER;
-    }
-
-    return ConnectedWorldContext.NONE;
+    // In a level but not hosting a local server means we're connected to a remote one. Don't gate on
+    // getCurrentServer() (its ServerData can be null on some join paths, e.g. friend invites) or a
+    // connected client would fall through to NONE and read as single player.
+    return ConnectedWorldContext.DEDICATED_SERVER;
   }
 }

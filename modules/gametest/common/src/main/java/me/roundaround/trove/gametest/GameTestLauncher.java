@@ -54,7 +54,11 @@ public final class GameTestLauncher {
             System.out.println("[trove-gametest] no tests to run (empty trove.gametest.tests); will exit clean.");
         }
         switch (settings.mode) {
-            case "client" -> ClientLifecycle.onStart(() -> ClientTestRunner.start(settings));
+            // client-integration reuses the client runner; its tests connect to a
+            // remote dedicated server (ClientTestContext#connectToRemoteServer)
+            // instead of building a local world, with Allay launching the server.
+            case "client", "client-integration" ->
+                    ClientLifecycle.onStart(() -> ClientTestRunner.start(settings));
             case "server" -> ServerLifecycle.onServerStarted(server -> ServerTestRunner.run(server, settings));
             default -> System.err.println("[trove-gametest] unknown trove.gametest.mode=" + settings.mode);
         }

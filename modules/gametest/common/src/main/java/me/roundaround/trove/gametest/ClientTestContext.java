@@ -8,9 +8,12 @@ import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.events.ContainerEventHandler;
 import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.screens.ConnectScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
@@ -173,6 +176,38 @@ public final class ClientTestContext {
     /** Block until the open screen is an instance of {@code screenClass} (or the screen is cleared for {@code null}). */
     public void waitForScreen(Class<? extends Screen> screenClass) {
         waitFor(mc -> screenClass == null ? mc.screen == null : screenClass.isInstance(mc.screen));
+    }
+
+    // ------------------------------------------------------------------
+    // Remote-server connection (two-process integration runs)
+    // ------------------------------------------------------------------
+
+    /**
+     * Connect this test client to a remote dedicated server — the server half of a
+     * two-process integration run — and block until it has fully joined (a level
+     * and player exist). The address comes from {@code -Dtrove.gametest.serverAddress}
+     * (Allay's {@code runIntegrationTests} sets it to {@code localhost:<port>}).
+     *
+     * <p>Drives the live client, so a live run needs a display — the maintainer
+     * step, like every {@code @ClientGameTest}.
+     */
+    public void connectToRemoteServer() {
+        String address = System.getProperty("trove.gametest.serverAddress");
+        if (address == null || address.isBlank()) {
+            throw new GameTestAssertionException("no -Dtrove.gametest.serverAddress set; the integration "
+                    + "run must provide the dedicated server's host:port");
+        }
+        connectToRemoteServer(address);
+    }
+
+    /** Connect to {@code address} ({@code host:port}) and block until fully joined. */
+    public void connectToRemoteServer(String address) {
+        runOnClient(mc -> {
+            ServerAddress parsed = ServerAddress.parseString(address);
+            ServerData data = new ServerData("trove-gametest", address, ServerData.Type.OTHER);
+            ConnectScreen.startConnecting(new TitleScreen(), mc, parsed, data, false, null);
+        });
+        waitFor(mc -> mc.level != null && mc.player != null, 20 * 60);
     }
 
     // ------------------------------------------------------------------

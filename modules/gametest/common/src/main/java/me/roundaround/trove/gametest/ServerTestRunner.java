@@ -2,83 +2,115 @@ package me.roundaround.trove.gametest;
 
 import net.minecraft.server.MinecraftServer;
 
+import java.nio.file.Path;
+
 /**
- * Headless server runner for {@code @ServerGameTest} holders. Armed by
- * {@link GameTestLauncher} on {@code ServerLifecycle.onServerStarted}.
+ * Headless runner for {@link ServerTest} holders ({@code @ServerGameTest}). The
+ * server-side mirror of {@link ClientTestRunner}: armed by {@link GameTestLauncher}
+ * on {@code ServerLifecycle.onServerStarted}, it hands straight off to a daemon
+ * test thread (so the server-started signal — which fires on the server thread —
+ * is never blocked), runs each discovered holder, accumulates a {@link TestReport},
+ * and {@code halt}s the JVM with a pass/fail exit code Gradle reads.
  *
- * <p>It registers the discovered holders with vanilla's {@code GameTestRegistry}
- * and triggers a run through the vanilla {@code /test} command (so the actual
- * structure-block batching, ticking, and per-test pass/fail accounting are
- * vanilla's, not reimplemented). The registry hook is done reflectively because
- * the {@code net.minecraft.gametest.framework} registration entry point shifts
- * between MC snapshots; the command trigger uses the stable {@code Commands}
- * API. Structured JUnit-XML collection of vanilla's results is a follow-up —
- * today the per-test outcome shows in the server log, and the run exits when
- * the configured timeout elapses.
+ * <p>Each game-state action a test takes hops back onto the server thread via
+ * {@link ServerTestContext}. Like the client runner it pre-writes a failure
+ * sentinel so a hang / crash before the final write fails the build rather than
+ * reading back as an empty (falsely green) report.
+ *
+ * <p>This replaces the former stub, which reflectively poked vanilla's
+ * since-removed method-level {@code @GameTest} registry and always exited 0 — so
+ * a red server test could never fail the build.
  */
 final class ServerTestRunner {
-    private static volatile boolean ran;
+    private static volatile boolean started;
 
     private ServerTestRunner() {
     }
 
     static void run(MinecraftServer server, GameTestLauncher.Settings settings) {
-        if (ran) {
+        if (started) {
             return;
         }
-        ran = true;
-
-        for (String fqn : settings.tests) {
-            registerHolder(fqn);
-        }
-
-        server.execute(() -> {
-            try {
-                server.getCommands().performPrefixedCommand(
-                        server.createCommandSourceStack(), "test runall");
-            } catch (Throwable t) {
-                System.err.println("[trove-gametest] could not trigger '/test runall': " + t);
-            }
-        });
-
-        // The vanilla gametests run over server ticks; give them the configured
-        // budget, then exit.
-        Thread watcher = new Thread(() -> {
-            try {
-                Thread.sleep(Math.max(5, settings.timeoutSeconds) * 1000L);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
-            System.out.println("[trove-gametest] server test window elapsed; see log for @GameTest results.");
-            if (settings.exitWhenDone) {
-                Runtime.getRuntime().halt(0);
-            }
-        }, "trove-gametest-server");
-        watcher.setDaemon(true);
-        watcher.start();
+        started = true;
+        Thread thread = new Thread(() -> execute(server, settings), "trove-gametest-server");
+        thread.setDaemon(true);
+        thread.start();
     }
 
-    /**
-     * Best-effort registration of a holder class with vanilla's gametest
-     * registry. Reflective so the module compiles regardless of the exact
-     * {@code GameTestRegistry} entry point in the targeted MC build; failures
-     * are logged, not fatal (a mod that already auto-registers its holders, or a
-     * renamed method, simply no-ops here).
-     */
-    private static void registerHolder(String fqn) {
+    private static void execute(MinecraftServer server, GameTestLauncher.Settings settings) {
+        ServerTestContext context = new ServerTestContext(server, settings.timeoutSeconds);
+        TestReport report = new TestReport("trove.gametest.server");
+
+        // Same defensive sentinel as the client runner: a single pre-written failure
+        // that the clean-finish write below overwrites. If the run instead hangs or
+        // crashes (the test thread is a daemon, abandoned when the server is killed),
+        // this survives so Allay fails the build instead of reading an empty report
+        // dir as "0 tests -> BUILD SUCCESSFUL".
+        writeIncompleteSentinel(settings.reportDir);
+
+        // Let the server settle past its first ticks before driving anything.
         try {
-            Class<?> holder = Class.forName(fqn);
-            Class<?> registry = Class.forName("net.minecraft.gametest.framework.GameTestRegistry");
-            try {
-                registry.getMethod("register", Class.class).invoke(null, holder);
-            } catch (NoSuchMethodException e) {
-                // Older/newer signature: register(Class, String). Skip silently —
-                // the holder may already be discovered by the loader's own scan.
-                System.out.println("[trove-gametest] GameTestRegistry.register(Class) not present for "
-                        + fqn + "; relying on loader auto-discovery.");
-            }
-        } catch (Throwable t) {
-            System.err.println("[trove-gametest] could not register server gametest holder " + fqn + ": " + t);
+            context.waitTicks(2);
+        } catch (RuntimeException e) {
+            System.err.println("[trove-gametest] server never advanced its first ticks: " + e);
         }
+
+        for (String fqn : settings.tests) {
+            long start = monotonicMs();
+            System.out.println("[trove-gametest] >>> " + fqn);
+            try {
+                ServerTest test = instantiate(fqn);
+                test.runTest(context);
+                report.pass(fqn, monotonicMs() - start);
+                System.out.println("[trove-gametest] PASS " + fqn);
+            } catch (Throwable t) {
+                report.fail(fqn, monotonicMs() - start, t);
+                System.out.println("[trove-gametest] FAIL " + fqn + " : " + t);
+                t.printStackTrace();
+            } finally {
+                context.runCleanups();
+            }
+        }
+
+        report.write(Path.of(settings.reportDir));
+        int failures = report.failureCount();
+        System.out.println("[trove-gametest] done: " + (settings.tests.size() - failures) + " passed, "
+                + failures + " failed");
+
+        if (settings.exitWhenDone) {
+            shutdown(server, failures == 0 ? 0 : 1);
+        }
+    }
+
+    private static void writeIncompleteSentinel(String reportDir) {
+        TestReport sentinel = new TestReport("trove.gametest.server");
+        sentinel.fail("harness-did-not-complete", 0L, new GameTestAssertionException(
+                "server game-test run did not finish (hang, crash, or external timeout before the "
+                        + "report was written) — overwritten with real results on a clean run"));
+        sentinel.write(Path.of(reportDir));
+    }
+
+    private static ServerTest instantiate(String fqn) throws ReflectiveOperationException {
+        Class<?> clazz = Class.forName(fqn);
+        Object instance = clazz.getDeclaredConstructor().newInstance();
+        if (!(instance instanceof ServerTest test)) {
+            throw new GameTestAssertionException(fqn + " is @ServerGameTest but does not implement "
+                    + ServerTest.class.getName());
+        }
+        return test;
+    }
+
+    private static void shutdown(MinecraftServer server, int code) {
+        try {
+            server.execute(() -> server.halt(false));
+        } catch (Throwable ignored) {
+            // fall through to halt
+        }
+        // Deterministic exit code for Gradle's JavaExec (non-zero fails the build).
+        Runtime.getRuntime().halt(code);
+    }
+
+    private static long monotonicMs() {
+        return System.nanoTime() / 1_000_000L;
     }
 }

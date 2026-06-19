@@ -89,9 +89,12 @@ final class ClientClassProbe {
             try {
                 Class.forName(name, false, loader);
                 hits.add(name);
-            } catch (ClassNotFoundException | LinkageError absent) {
-                // Expected on a client-stripped server: the class isn't there
-                // (LinkageError covers NoClassDefFoundError from a missing supertype).
+            } catch (ClassNotFoundException | LinkageError | RuntimeException absent) {
+                // Absent on a client-stripped server: the class isn't on the classpath
+                // (ClassNotFoundException), a supertype is missing (LinkageError covers
+                // NoClassDefFoundError), or the loader actively refuses it — Forge's dist
+                // cleaner throws a RuntimeException ("Attempted to load class … for invalid
+                // dist DEDICATED_SERVER"), which is itself proof the client class is stripped.
             }
         }
         return hits;

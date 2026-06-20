@@ -22,15 +22,24 @@ final class TestReport {
     }
 
     void pass(String name, long durationMs) {
-        cases.add(new Case(name, durationMs, null, null));
+        cases.add(new Case(name, durationMs, null, null, null));
     }
 
     void fail(String name, long durationMs, Throwable error) {
-        cases.add(new Case(name, durationMs, error.toString(), stackTrace(error)));
+        cases.add(new Case(name, durationMs, error.toString(), stackTrace(error), null));
+    }
+
+    /** Record a test that was deliberately not run (JUnit {@code <skipped>}); not a failure. */
+    void skip(String name, String reason) {
+        cases.add(new Case(name, 0L, null, null, reason));
     }
 
     int failureCount() {
         return (int) cases.stream().filter(c -> c.failureMessage != null).count();
+    }
+
+    private int skippedCount() {
+        return (int) cases.stream().filter(c -> c.failureMessage == null && c.skipReason != null).count();
     }
 
     void write(Path reportDir) {
@@ -38,18 +47,22 @@ final class TestReport {
         long totalMs = cases.stream().mapToLong(c -> c.durationMs).sum();
         sb.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
         sb.append(String.format(
-                "<testsuite name=\"%s\" tests=\"%d\" failures=\"%d\" time=\"%.3f\">%n",
-                xml(suiteName), cases.size(), failureCount(), totalMs / 1000.0));
+                "<testsuite name=\"%s\" tests=\"%d\" failures=\"%d\" skipped=\"%d\" time=\"%.3f\">%n",
+                xml(suiteName), cases.size(), failureCount(), skippedCount(), totalMs / 1000.0));
         for (Case c : cases) {
             sb.append(String.format("  <testcase name=\"%s\" classname=\"%s\" time=\"%.3f\"",
                     xml(c.name), xml(suiteName), c.durationMs / 1000.0));
-            if (c.failureMessage == null) {
-                sb.append("/>\n");
-            } else {
+            if (c.failureMessage != null) {
                 sb.append(">\n");
                 sb.append(String.format("    <failure message=\"%s\">%s</failure>%n",
                         xml(c.failureMessage), xml(c.failureDetail)));
                 sb.append("  </testcase>\n");
+            } else if (c.skipReason != null) {
+                sb.append(">\n");
+                sb.append(String.format("    <skipped message=\"%s\"/>%n", xml(c.skipReason)));
+                sb.append("  </testcase>\n");
+            } else {
+                sb.append("/>\n");
             }
         }
         sb.append("</testsuite>\n");
@@ -78,6 +91,7 @@ final class TestReport {
         return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
     }
 
-    private record Case(String name, long durationMs, String failureMessage, String failureDetail) {
+    private record Case(String name, long durationMs, String failureMessage, String failureDetail,
+                        String skipReason) {
     }
 }

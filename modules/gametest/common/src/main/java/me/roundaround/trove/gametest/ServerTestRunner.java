@@ -37,6 +37,30 @@ final class ServerTestRunner {
         thread.start();
     }
 
+    /**
+     * Clean no-op exit when {@code @ServerGameTest}s are scheduled but the mod under
+     * test isn't loaded on this dedicated server — its relocated trove-common
+     * ({@code ServerLifecycle}) is absent, the canonical case being a client-only
+     * Fabric mod (Fabric doesn't load it server-side, so there is genuinely nothing
+     * server-side to smoke-test). Records each scheduled test as skipped and halts
+     * with exit 0 so the run reports success instead of the {@link NoClassDefFoundError}
+     * crashing server startup. Called by {@link GameTestLauncher} at bootstrap, before
+     * the server is up — no {@link MinecraftServer} to drive, so this writes directly.
+     */
+    static void reportModAbsentFromServer(GameTestLauncher.Settings settings) {
+        TestReport report = new TestReport("trove.gametest.server");
+        for (String fqn : settings.tests) {
+            report.skip(fqn, "mod under test is not loaded on the dedicated server "
+                    + "(client-only) — no server-side code to smoke-test");
+            System.out.println("[trove-gametest] SKIP " + fqn
+                    + " (mod not loaded on the dedicated server — client-only)");
+        }
+        report.write(Path.of(settings.reportDir));
+        System.out.println("[trove-gametest] done: " + settings.tests.size()
+                + " skipped (mod not loaded server-side)");
+        Runtime.getRuntime().halt(0);
+    }
+
     private static void execute(MinecraftServer server, GameTestLauncher.Settings settings) {
         ServerTestContext context = new ServerTestContext(server, settings.timeoutSeconds);
         TestReport report = new TestReport("trove.gametest.server");

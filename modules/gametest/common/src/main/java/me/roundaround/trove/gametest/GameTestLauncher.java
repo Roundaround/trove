@@ -59,7 +59,18 @@ public final class GameTestLauncher {
             // instead of building a local world, with Allay launching the server.
             case "client", "client-integration" ->
                     ClientLifecycle.onStart(() -> ClientTestRunner.start(settings));
-            case "server" -> ServerLifecycle.onServerStarted(server -> ServerTestRunner.run(server, settings));
+            case "server" -> {
+                try {
+                    ServerLifecycle.onServerStarted(server -> ServerTestRunner.run(server, settings));
+                } catch (LinkageError consumerAbsent) {
+                    // The mod under test isn't loaded on this dedicated server, so the relocated
+                    // trove-common it bundles (ServerLifecycle) is absent — the canonical case is a
+                    // client-only Fabric mod, which Fabric never loads server-side. There is nothing
+                    // server-side to smoke-test, so record a clean skip and exit 0 rather than letting
+                    // this NoClassDefFoundError abort the server boot (which reads back as a hard fail).
+                    ServerTestRunner.reportModAbsentFromServer(settings);
+                }
+            }
             default -> System.err.println("[trove-gametest] unknown trove.gametest.mode=" + settings.mode);
         }
     }

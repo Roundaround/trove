@@ -2,7 +2,7 @@
 
 A shared library for Minecraft mods on **Minecraft 26.1+**, consumed as a binary JAR and folded into the consumer mod's namespace by [Allay](../allay/README.md)'s library-bundling pipeline. Trove is the successor to [RoundaLib](../roundalib/) — re-architected from scratch around official Mojang mappings, loader-agnostic public APIs, and binary-only consumption.
 
-> **Status:** v1.1.0, pre-first-public-release. Every module ships on Fabric, NeoForge, and Forge — `core` per-loader, the rest loader-neutral — plus a BOM, end-to-end validated through [`../examplemod/`](../examplemod/).
+> **Status:** v1.5.0+26.1 (aligned with v1.5.0+26.2 on `main` — equal minors carry equal feature sets; this line skips 1.4.x, which was 26.2-only patches), pre-first-public-release. Every module ships on Fabric, NeoForge, and Forge — `core` and `gametest` per-loader, the rest loader-neutral — plus a BOM, end-to-end validated through [`../examplemod/`](../examplemod/). 1.5.0 adds the color picker + `ColorConfigOption` and golden-screenshot assertions for client game tests.
 
 ## Modules
 
@@ -11,8 +11,9 @@ A shared library for Minecraft mods on **Minecraft 26.1+**, consumed as a binary
 | `core` | Cross-cutting utilities + adapters: `PathAccessor`, `LoggerOutputStream`, `Env` (replaces `EnvType`/`Dist`), `ClientLifecycle`, `ScreenInput` | — |
 | `observables` | Reactive `Observable<T>` / `Subject<T>` / `Computed<T>` primitives | — |
 | `config` | Typed `ConfigOption<T>` model, file-backed stores (game- + world-scoped), JSON/JSONC/Properties/YAML/TOML serializers, pending/saved listeners, `Panic` handling | `core`, `observables` |
-| `gui` | Layout primitives (`LinearLayoutWidget`, `ThreeSectionLayoutWidget`, `GridWidget`, …), widgets, icon sprites, `BaseScreen` scaffolding | — |
-| `config-gui` | Editor screens + controls (`ConfigScreen`, `IntSliderControl`, `EnumCycleControl`, …) for `ModConfig` instances | `config`, `gui`, `observables` |
+| `gui` | Layout primitives (`LinearLayoutWidget`, `ThreeSectionLayoutWidget`, `GridWidget`, …), widgets (incl. `ColorPickerWidget`), icon sprites, `BaseScreen` scaffolding | — |
+| `config-gui` | Editor screens + controls (`ConfigScreen`, `IntSliderControl`, `EnumCycleControl`, `ColorControl`, …) for `ModConfig` instances | `config`, `gui`, `observables` |
+| `gametest` | Per-loader self-starting test mod driving `@ClientGameTest` / `@ServerGameTest` runs: `ClientTestContext` (screen/world driving, golden-screenshot assertions via `assertScreenshot`), `TestWorldBuilder`, JUnit-XML reporting | `common` (compileOnly) |
 | `network` | Packet codec utilities (`TrovePacketCodecs`), request/response correlation (`RequestTracker`) | — |
 | `datagen` | Loader-neutral, Fabric-style data-generation helpers — model / tag / recipe / language / loot provider bases plus the `AllayDataGenerator` / `Pack` entry contract; driven by Allay's `runData` task (see [Data generation](#data-generation)) | — |
 

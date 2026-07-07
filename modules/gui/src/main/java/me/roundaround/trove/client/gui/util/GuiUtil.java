@@ -3,6 +3,7 @@ package me.roundaround.trove.client.gui.util;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import me.roundaround.trove.client.gui.mixin.GuiGraphicsExtractorAccessor;
 import me.roundaround.trove.client.gui.render.state.HorizontalColoredQuadGuiElementRenderState;
+import me.roundaround.trove.client.gui.render.state.VerticalColoredQuadGuiElementRenderState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -349,6 +350,33 @@ public final class GuiUtil {
       int colorEnd
   ) {
     ((GuiGraphicsExtractorAccessor) context).getGuiRenderState().addGuiElement(new HorizontalColoredQuadGuiElementRenderState(
+        RenderPipelines.GUI,
+        TextureSetup.noTexture(),
+        new Matrix3x2f(context.pose()),
+        startX,
+        startY,
+        endX,
+        endY,
+        colorStart,
+        colorEnd,
+        peekScissor(context)
+    ));
+  }
+
+  public static void fillVerticalGradient(GuiGraphicsExtractor context, IntRect rect, int colorStart, int colorEnd) {
+    fillVerticalGradient(context, rect.left(), rect.top(), rect.right(), rect.bottom(), colorStart, colorEnd);
+  }
+
+  public static void fillVerticalGradient(
+      GuiGraphicsExtractor context,
+      int startX,
+      int startY,
+      int endX,
+      int endY,
+      int colorStart,
+      int colorEnd
+  ) {
+    ((GuiGraphicsExtractorAccessor) context).getGuiRenderState().addGuiElement(new VerticalColoredQuadGuiElementRenderState(
         RenderPipelines.GUI,
         TextureSetup.noTexture(),
         new Matrix3x2f(context.pose()),

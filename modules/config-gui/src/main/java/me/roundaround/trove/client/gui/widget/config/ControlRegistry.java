@@ -26,6 +26,7 @@ public class ControlRegistry {
       register(StringConfigOption.class, TextControl::new);
       register(IntConfigOption.class, ControlRegistry::intControlFactory);
       register(FloatConfigOption.class, ControlRegistry::floatControlFactory);
+      register(ColorConfigOption.class, ColorControl::new);
       registerOptionList(Difficulty.class);
       registerOptionList(GameType.class);
       registerOptionList(GuiAlignment.class);

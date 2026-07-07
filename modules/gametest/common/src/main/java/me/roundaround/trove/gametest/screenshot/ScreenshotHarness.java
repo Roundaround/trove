@@ -79,14 +79,18 @@ public final class ScreenshotHarness {
       return;
     }
 
-    int[] restore = new int[3];
+    int[] restore = new int[4];
     this.context.runOnClient(mc -> {
       Window window = mc.getWindow();
       restore[0] = window.getScreenWidth();
       restore[1] = window.getScreenHeight();
       restore[2] = mc.options.guiScale().get();
+      restore[3] = mc.options.showAutosaveIndicator().get() ? 1 : 0;
       window.setWindowed(this.windowWidth, this.windowHeight);
       mc.options.guiScale().set(this.guiScale);
+      // The autosave toast fades in/out on the world-save cadence — a measured
+      // run-to-run flake in the capture corner.
+      mc.options.showAutosaveIndicator().set(false);
       mc.resizeGui();
     });
     this.context.onCleanup(() -> {
@@ -94,6 +98,7 @@ public final class ScreenshotHarness {
       this.context.runOnClient(mc -> {
         mc.getWindow().setWindowed(restore[0], restore[1]);
         mc.options.guiScale().set(restore[2]);
+        mc.options.showAutosaveIndicator().set(restore[3] == 1);
         mc.resizeGui();
       });
     });

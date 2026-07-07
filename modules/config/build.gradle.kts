@@ -23,4 +23,24 @@ allay {
 dependencies {
     api(project(":trove-common"))
     api(project(":trove-observables"))
+
+    // Unit tests for ColorConfigOption's serialize/deserialize contract.
+    testImplementation(platform("org.junit:junit-bom:5.11.3"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+// ConfigOption's surface references net.minecraft.network.chat.Component, so the
+// patched-game classes must be on the test classpath — same mirroring as
+// config-gui's test setup (test scopes don't inherit compileOnly/runtimeOnly).
+configurations.named("testCompileClasspath") {
+    extendsFrom(configurations.getByName("compileOnly"))
+}
+configurations.named("testRuntimeClasspath") {
+    extendsFrom(configurations.getByName("compileOnly"))
+    extendsFrom(configurations.getByName("runtimeOnly"))
+}
+
+tasks.named<Test>("test") {
+    useJUnitPlatform()
 }

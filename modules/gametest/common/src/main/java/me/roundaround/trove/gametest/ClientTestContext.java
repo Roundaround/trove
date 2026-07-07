@@ -395,11 +395,19 @@ public final class ClientTestContext {
     /** Save a screenshot under {@code run/screenshots/}; returns its path. */
     public Path screenshot(String name) {
         return computeOnClient(mc -> {
-            // MC 26.1: grab(gameDir, name, renderTarget, downscaleFactor, messageConsumer).
-            Screenshot.grab(mc.gameDirectory, name + ".png", mc.getMainRenderTarget(), 1, msg -> {
+            Screenshot.grab(mc.gameDirectory, name + ".png", mainRenderTarget(mc), 1, msg -> {
             });
             return mc.gameDirectory.toPath().resolve("screenshots").resolve(name + ".png");
         });
+    }
+
+    /**
+     * The one MC-version seam in the capture path: 26.2 moved the main render
+     * target off Minecraft onto GameRenderer. Everything that grabs frames
+     * (plain {@link #screenshot} and the golden pipeline) goes through here.
+     */
+    static com.mojang.blaze3d.pipeline.RenderTarget mainRenderTarget(Minecraft mc) {
+        return mc.getMainRenderTarget();
     }
 
     // ------------------------------------------------------------------

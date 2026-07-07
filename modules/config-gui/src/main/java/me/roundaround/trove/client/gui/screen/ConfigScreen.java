@@ -2,9 +2,9 @@ package me.roundaround.trove.client.gui.screen;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 
 import me.roundaround.trove.client.gui.layout.screen.ThreeSectionLayoutWidget;
+import me.roundaround.trove.client.gui.util.GuiUtil;
 import me.roundaround.trove.client.gui.widget.config.ConfigListWidget;
 import me.roundaround.trove.client.gui.widget.config.Control;
 import me.roundaround.trove.config.manage.ModConfig;
@@ -125,7 +125,7 @@ public class ConfigScreen extends Screen {
 
   @Override
   public void onClose() {
-    Objects.requireNonNull(this.minecraft).setScreen(this.parent);
+    GuiUtil.setScreen(this.parent);
   }
 
   @Override

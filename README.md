@@ -2,7 +2,7 @@
 
 A shared library for Minecraft mods on **Minecraft 26.1+**, consumed as a binary JAR and folded into the consumer mod's namespace by [Allay](../allay/README.md)'s library-bundling pipeline. Trove is the successor to [RoundaLib](../roundalib/) — re-architected from scratch around official Mojang mappings, loader-agnostic public APIs, and binary-only consumption.
 
-> **Status:** v1.2.0+26.2, pre-first-public-release. On the 26.2 line Trove ships on **Fabric and NeoForge** — `core` per-loader, the rest loader-neutral — plus a BOM. **Forge is deferred for 26.2** until an upstream Forge 26.2 build exists (the `forge` subprojects remain in-tree but unregistered); it stays a co-equal target on 26.1 and returns to 26.2 when Forge ships.
+> **Status:** v1.5.0+26.2 (and v1.5.0+26.1 on the 26.1 line — equal minors carry equal feature sets), pre-first-public-release. Trove ships on **Fabric, NeoForge, and Forge** — `core` and `gametest` per-loader, the rest loader-neutral — plus a BOM. 1.5.0 adds the color picker + `ColorConfigOption` and golden-screenshot assertions for client game tests.
 
 ## Modules
 
@@ -11,8 +11,9 @@ A shared library for Minecraft mods on **Minecraft 26.1+**, consumed as a binary
 | `core` | Cross-cutting utilities + adapters: `PathAccessor`, `LoggerOutputStream`, `Env` (replaces `EnvType`/`Dist`), `ClientLifecycle`, `ScreenInput` | — |
 | `observables` | Reactive `Observable<T>` / `Subject<T>` / `Computed<T>` primitives | — |
 | `config` | Typed `ConfigOption<T>` model, file-backed stores (game- + world-scoped), JSON/JSONC/Properties/YAML/TOML serializers, pending/saved listeners, `Panic` handling | `core`, `observables` |
-| `gui` | Layout primitives (`LinearLayoutWidget`, `ThreeSectionLayoutWidget`, `GridWidget`, …), widgets, icon sprites, `BaseScreen` scaffolding | — |
-| `config-gui` | Editor screens + controls (`ConfigScreen`, `IntSliderControl`, `EnumCycleControl`, …) for `ModConfig` instances | `config`, `gui`, `observables` |
+| `gui` | Layout primitives (`LinearLayoutWidget`, `ThreeSectionLayoutWidget`, `GridWidget`, …), widgets (incl. `ColorPickerWidget`), icon sprites, `BaseScreen` scaffolding | — |
+| `config-gui` | Editor screens + controls (`ConfigScreen`, `IntSliderControl`, `EnumCycleControl`, `ColorControl`, …) for `ModConfig` instances | `config`, `gui`, `observables` |
+| `gametest` | Per-loader self-starting test mod driving `@ClientGameTest` / `@ServerGameTest` runs: `ClientTestContext` (screen/world driving, golden-screenshot assertions via `assertScreenshot`), `TestWorldBuilder`, JUnit-XML reporting | `common` (compileOnly) |
 | `network` | Packet codec utilities (`TrovePacketCodecs`), request/response correlation (`RequestTracker`) | — |
 | `datagen` | Loader-neutral, Fabric-style data-generation helpers — model / tag / recipe / language / loot provider bases plus the `AllayDataGenerator` / `Pack` entry contract; driven by Allay's `runData` task (see [Data generation](#data-generation)) | — |
 
@@ -163,7 +164,7 @@ dependencies {
 
 - **Fabric** — the historical home loader (RoundaLib was Fabric-only). Every module's Fabric-side glue is the reference shape: class tweakers, screen-input mixins, `fabric.mod.json` entrypoints under `modules/{module}/fabric/`.
 - **NeoForge** — every module ships its NeoForge axis. Loader-side glue uses `IEventBus` lifecycle hooks and the `@Mod` entrypoint. Mixin runtime is the same SpongePowered Mixin as Fabric, so common-source-set accessor mixins (e.g. `GuiGraphicsExtractorAccessor` in `gui`) work on NeoForge unchanged.
-- **Forge** — Forge 26.1+'s event bus has converged toward NeoForge's, so the Forge-side glue is structurally a near-mirror of the NeoForge subprojects (same `@Mod` constructor shape, same `IEventBus` hooks). Co-equal with Fabric + NeoForge as a v1 target. **Deferred on the 26.2 line:** no upstream Forge 26.2 build exists yet, so the `forge` subprojects are temporarily dropped from `settings.gradle.kts` + the BOM loop in `build.gradle.kts`. Re-add `"forge"` to both lists and bump the `modules/{core,gametest}/forge` `loader_version` once Forge ships 26.2.
+- **Forge** — Forge 26.1+'s event bus has converged toward NeoForge's, so the Forge-side glue is structurally a near-mirror of the NeoForge subprojects (same `@Mod` constructor shape, same `IEventBus` hooks). Co-equal with Fabric + NeoForge as a v1 target. (It was briefly deferred on the 26.2 line until an upstream Forge 26.2 build shipped; restored in 1.4.0+26.2.)
 
 The `observables` and `network` modules are pure Java + pure Mojang and compile to bytecode-identical content across all three loaders — they exist per-loader only to satisfy Trove's single-loader-per-build invariant.
 

@@ -72,7 +72,7 @@ public abstract class ConfigOptionSubScreen<D, O extends ConfigOption<D>> extend
     this.subscriptions.forEach(Subscription::close);
     this.subscriptions.clear();
 
-    this.minecraft.setScreenAndShow(this.parent.copy());
+    GuiUtil.setScreen(this.parent.copy());
   }
 
   @Override

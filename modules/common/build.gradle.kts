@@ -30,4 +30,13 @@ dependencies {
     // MixinExtras requires compiled-version <= runtime-version, and a 0.4.0 floor
     // is satisfied on every loader Trove targets (NeoForge / Forge ship 0.5.x).
     compileOnly("io.github.llamalad7:mixinextras-common:0.4.0")
+
+    // Unit tests for the pure Color value type (parse/format/HSV math).
+    testImplementation(platform("org.junit:junit-bom:5.11.3"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+tasks.named<Test>("test") {
+    useJUnitPlatform()
 }

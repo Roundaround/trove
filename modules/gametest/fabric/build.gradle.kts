@@ -34,4 +34,15 @@ dependencies {
     // gametest source set still sees trove-common via libBundle on its own
     // compile classpath.
     compileOnly(project(":trove-common"))
+
+    // Unit tests for the pure golden-screenshot compare engine (ImageDiff and
+    // friends, shared common source). One loader's test task suffices — the
+    // classes under test carry no loader or Minecraft imports.
+    testImplementation(platform("org.junit:junit-bom:5.11.3"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+tasks.named<Test>("test") {
+    useJUnitPlatform()
 }

@@ -131,6 +131,7 @@ public final class ScreenshotHarness {
     }
 
     this.stabilize();
+    this.parkPointer();
 
     Frame frame = spec.isWaitForStableFrame()
         ? this.captureStableFrame(spec)
@@ -280,6 +281,38 @@ public final class ScreenshotHarness {
   private int liveGuiScale(Frame frame) {
     int guiScaledWidth = this.context.computeOnClient(mc -> mc.getWindow().getGuiScaledWidth());
     return Math.max(1, Math.round(frame.width / (float) guiScaledWidth));
+  }
+
+  /**
+   * Park the pointer in the corner right before capturing: hover state
+   * (tooltips, highlighted widgets) must not depend on where the window
+   * manager left it. Runs per assertion, after the resize settles — window
+   * events re-deliver the real cursor position, clobbering an earlier park.
+   */
+  private void parkPointer() {
+    this.context.runOnClient(mc -> {
+      org.lwjgl.glfw.GLFW.glfwSetCursorPos(mc.getWindow().handle(), 0, 0);
+      forceTrackedMousePosition(mc, 0, 0);
+    });
+    // Let a frame render with the parked position so stale hover leaves the target.
+    this.context.waitTicks(2);
+  }
+
+  // MouseHandler has no position setter, and the warp alone can't be trusted —
+  // Wayland refuses it, so the tracked fields never update. Same
+  // cached-reflection tradeoff as GuiUtil.peekScissor. Best-effort: a field
+  // rename just leaves hover cursor-bound.
+  private static void forceTrackedMousePosition(Minecraft mc, double x, double y) {
+    try {
+      var xpos = net.minecraft.client.MouseHandler.class.getDeclaredField("xpos");
+      var ypos = net.minecraft.client.MouseHandler.class.getDeclaredField("ypos");
+      xpos.setAccessible(true);
+      ypos.setAccessible(true);
+      xpos.setDouble(mc.mouseHandler, x);
+      ypos.setDouble(mc.mouseHandler, y);
+    } catch (ReflectiveOperationException e) {
+      System.err.println("[trove-gametest] could not park the tracked mouse position: " + e);
+    }
   }
 
   private static Path writePng(Path path, Frame frame) {

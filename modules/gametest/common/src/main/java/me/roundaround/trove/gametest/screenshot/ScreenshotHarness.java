@@ -1,0 +1,336 @@
+package me.roundaround.trove.gametest.screenshot;
+
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.platform.Window;
+import me.roundaround.trove.gametest.ClientTestContext;
+import me.roundaround.trove.gametest.GameTestAssertionException;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.components.AbstractWidget;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.function.Function;
+import java.util.function.Supplier;
+
+/**
+ * Internal orchestration behind {@code ClientTestContext.assertScreenshot} /
+ * {@code stabilizeForScreenshots}: capture (in memory, render thread), region
+ * processing, golden resolve/compare/update, and failure artifacts. Test code
+ * never touches this directly — the context methods are the API.
+ */
+public final class ScreenshotHarness {
+  private static final int STABLE_FRAME_INTERVAL_TICKS = 5;
+  private static final int STABLE_FRAME_BUDGET_TICKS = 60;
+
+  private final ClientTestContext context;
+  private final Function<Minecraft, RenderTarget> renderTarget;
+  private final Supplier<String> currentTestClassName;
+  private final GoldenStore store;
+  private final Path reportScreenshotsDir;
+  private final int windowWidth;
+  private final int windowHeight;
+  private final int guiScale;
+  private final int defaultChannelTolerance;
+  private final double defaultMaxDiffPercent;
+
+  private boolean stabilized = false;
+
+  public ScreenshotHarness(
+      ClientTestContext context,
+      Function<Minecraft, RenderTarget> renderTarget,
+      Supplier<String> currentTestClassName
+  ) {
+    this.context = context;
+    this.renderTarget = renderTarget;
+    this.currentTestClassName = currentTestClassName;
+    this.store = GoldenStore.fromSystemProperties();
+    this.reportScreenshotsDir =
+        Path.of(System.getProperty("trove.gametest.report", "run/test-results")).resolve("screenshots");
+
+    // Window spec: "854x480x2" (width x height x guiScale).
+    String[] window = System.getProperty("trove.gametest.screenshot.window", "854x480x2").split("x");
+    this.windowWidth = Integer.parseInt(window[0]);
+    this.windowHeight = Integer.parseInt(window[1]);
+    this.guiScale = Integer.parseInt(window[2]);
+    this.defaultChannelTolerance =
+        Integer.parseInt(System.getProperty("trove.gametest.screenshot.channelTolerance", "8"));
+    this.defaultMaxDiffPercent =
+        Double.parseDouble(System.getProperty("trove.gametest.screenshot.maxDiffPercent", "0.05"));
+  }
+
+  /**
+   * Pin the capture environment: windowed at the configured size, fixed GUI
+   * scale. Idempotent per test; everything it changes is restored through the
+   * context's cleanup stack. Verifies the framebuffer actually took the size so
+   * a window manager that refused produces a clear failure, not a garbage diff.
+   */
+  public void stabilize() {
+    if (this.stabilized) {
+      return;
+    }
+
+    int[] restore = new int[3];
+    this.context.runOnClient(mc -> {
+      Window window = mc.getWindow();
+      restore[0] = window.getScreenWidth();
+      restore[1] = window.getScreenHeight();
+      restore[2] = mc.options.guiScale().get();
+      window.setWindowed(this.windowWidth, this.windowHeight);
+      mc.options.guiScale().set(this.guiScale);
+      mc.resizeGui();
+    });
+    this.context.onCleanup(() -> {
+      this.stabilized = false;
+      this.context.runOnClient(mc -> {
+        mc.getWindow().setWindowed(restore[0], restore[1]);
+        mc.options.guiScale().set(restore[2]);
+        mc.resizeGui();
+      });
+    });
+    this.context.waitTicks(3);
+
+    int[] actual = this.context.computeOnClient(mc -> {
+      RenderTarget target = this.renderTarget.apply(mc);
+      return new int[] {target.width, target.height};
+    });
+    if (actual[0] != this.windowWidth || actual[1] != this.windowHeight) {
+      throw new GameTestAssertionException(
+          "stabilizeForScreenshots: requested a %dx%d framebuffer but got %dx%d — the window manager"
+              + " or display scaling refused the size; goldens can't be captured reliably here"
+              .formatted(this.windowWidth, this.windowHeight, actual[0], actual[1]));
+    }
+
+    this.stabilized = true;
+  }
+
+  public void assertScreenshot(ScreenshotSpec spec) {
+    String testClassName = this.currentTestClassName.get();
+    if (testClassName == null) {
+      throw new GameTestAssertionException("assertScreenshot can only run inside a test");
+    }
+    if (!this.store.isConfigured()) {
+      throw new GameTestAssertionException(
+          "assertScreenshot('" + spec.name() + "'): no golden directories configured"
+              + " (-Dtrove.gametest.goldenDirs is unset — run through Allay's game-test tasks,"
+              + " and check `allay { gametest { screenshots { } } }` is enabled)");
+    }
+
+    this.stabilize();
+
+    Frame frame = spec.isWaitForStableFrame()
+        ? this.captureStableFrame(spec)
+        : this.capture();
+    this.process(frame, spec);
+
+    String fileName = this.store.fileName(spec);
+    Path artifactDir = this.reportScreenshotsDir.resolve(testClassName).resolve(spec.name());
+
+    if (this.store.isUpdateMode()) {
+      Path golden = this.store.updateTarget(testClassName, fileName);
+      writePng(golden, frame);
+      GoldenStore.recordUpdate(this.reportScreenshotsDir, golden);
+      System.out.println("[trove-gametest] UPDATED " + golden.toAbsolutePath());
+      return;
+    }
+
+    Path golden = this.store.find(testClassName, fileName);
+    if (golden == null) {
+      Path actualPath = writePng(artifactDir.resolve("actual.png"), frame);
+      throw new GameTestAssertionException(
+          "no golden for '" + spec.name() + "' (searched "
+              + this.store.searchedPaths(testClassName, fileName) + ");"
+              + " review the capture at " + actualPath.toAbsolutePath()
+              + " and re-run with -PupdateGoldens to adopt it");
+    }
+
+    Frame expected = readPng(golden);
+    int tolerance = spec.channelToleranceOr(this.defaultChannelTolerance);
+    double maxPercent = spec.maxDiffPercentOr(this.defaultMaxDiffPercent);
+    ImageDiff.Result result = ImageDiff.compare(
+        expected.pixels(), expected.width(), expected.height(),
+        frame.pixels(), frame.width(), frame.height(),
+        tolerance, maxPercent, spec.isIgnoreAlpha());
+    if (result.passed()) {
+      return;
+    }
+
+    Path actualPath = writePng(artifactDir.resolve("actual.png"), frame);
+    Path expectedPath = writePng(artifactDir.resolve("expected.png"), expected);
+    String detail;
+    if (result.dimensionMismatch()) {
+      detail = "dimensions differ: golden %dx%d vs capture %dx%d"
+          .formatted(expected.width(), expected.height(), frame.width(), frame.height());
+    } else {
+      int[] diff = ImageDiff.diffImage(
+          expected.pixels(), frame.pixels(), frame.width(), frame.height(), tolerance, spec.isIgnoreAlpha());
+      Path diffPath = writePng(
+          artifactDir.resolve("diff.png"), new Frame(diff, frame.width(), frame.height()));
+      detail = "%d of %d pixels differ (%.4f%% > %.4f%% allowed at channel tolerance %d); diff: %s"
+          .formatted(result.mismatches(), result.totalCompared(), result.percent(), maxPercent,
+              tolerance, diffPath.toAbsolutePath());
+    }
+    throw new GameTestAssertionException(
+        "screenshot '" + spec.name() + "' does not match golden " + golden.toAbsolutePath()
+            + ": " + detail
+            + "; actual: " + actualPath.toAbsolutePath()
+            + ", expected: " + expectedPath.toAbsolutePath());
+  }
+
+  /** Capture until two consecutive frames match at the spec's tolerance (progress bars, cursors). */
+  private Frame captureStableFrame(ScreenshotSpec spec) {
+    int tolerance = spec.channelToleranceOr(this.defaultChannelTolerance);
+    Frame previous = this.capture();
+    for (int waited = 0; waited < STABLE_FRAME_BUDGET_TICKS; waited += STABLE_FRAME_INTERVAL_TICKS) {
+      this.context.waitTicks(STABLE_FRAME_INTERVAL_TICKS);
+      Frame current = this.capture();
+      ImageDiff.Result result = ImageDiff.compare(
+          previous.pixels(), previous.width(), previous.height(),
+          current.pixels(), current.width(), current.height(),
+          tolerance, 0.0, true);
+      if (result.passed()) {
+        return current;
+      }
+      previous = current;
+    }
+    throw new GameTestAssertionException(
+        "screenshot '" + spec.name() + "': screen never stabilized within "
+            + STABLE_FRAME_BUDGET_TICKS + " ticks — redact the animated region instead");
+  }
+
+  private Frame capture() {
+    CompletableFuture<Frame> future = new CompletableFuture<>();
+    this.context.runOnClient(mc -> Screenshot.takeScreenshot(this.renderTarget.apply(mc), image -> {
+      try (image) {
+        int width = image.getWidth();
+        int height = image.getHeight();
+        int[] pixels = new int[width * height];
+        for (int y = 0; y < height; y++) {
+          for (int x = 0; x < width; x++) {
+            pixels[y * width + x] = image.getPixel(x, y);
+          }
+        }
+        future.complete(new Frame(pixels, width, height));
+      } catch (Throwable t) {
+        future.completeExceptionally(t);
+      }
+    }));
+    try {
+      // The readback callback may land on a later frame; the render thread keeps
+      // ticking because this blocks only the test thread.
+      return future.get(30, TimeUnit.SECONDS);
+    } catch (TimeoutException e) {
+      throw new GameTestAssertionException("screenshot capture timed out (no frame callback)", e);
+    } catch (ExecutionException e) {
+      throw new GameTestAssertionException("screenshot capture failed: " + e.getCause(), e.getCause());
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new GameTestAssertionException("interrupted during screenshot capture", e);
+    }
+  }
+
+  /** Redact (before anything is written), then crop — in that order, per the spec contract. */
+  private void process(Frame frame, ScreenshotSpec spec) {
+    for (Region redaction : spec.redactions()) {
+      ImageDiff.redact(frame.pixels, frame.width, frame.height, this.resolve(redaction, frame));
+    }
+    if (spec.cropRegion() != null) {
+      ImageDiff.Cropped cropped =
+          ImageDiff.crop(frame.pixels, frame.width, frame.height, this.resolve(spec.cropRegion(), frame));
+      if (cropped.width() == 0 || cropped.height() == 0) {
+        throw new GameTestAssertionException(
+            "screenshot '" + spec.name() + "': crop region lies outside the framebuffer");
+      }
+      frame.pixels = cropped.pixels();
+      frame.width = cropped.width();
+      frame.height = cropped.height();
+    }
+  }
+
+  private Region.PixelRect resolve(Region region, Frame frame) {
+    return switch (region.kind()) {
+      case PIXELS -> region.scaled(1);
+      case GUI -> region.scaled(this.liveGuiScale(frame));
+      case WIDGET_INSTANCE -> this.widgetRect(region.widgetInstance(), frame);
+      case WIDGET_CLASS -> this.widgetRect(this.context.widget(region.widgetType()), frame);
+    };
+  }
+
+  private Region.PixelRect widgetRect(AbstractWidget widget, Frame frame) {
+    int scale = this.liveGuiScale(frame);
+    int[] bounds = this.context.computeOnClient(mc ->
+        new int[] {widget.getX(), widget.getY(), widget.getWidth(), widget.getHeight()});
+    return Region.gui(bounds[0], bounds[1], bounds[2], bounds[3]).scaled(scale);
+  }
+
+  private int liveGuiScale(Frame frame) {
+    int guiScaledWidth = this.context.computeOnClient(mc -> mc.getWindow().getGuiScaledWidth());
+    return Math.max(1, Math.round(frame.width / (float) guiScaledWidth));
+  }
+
+  private static Path writePng(Path path, Frame frame) {
+    try {
+      Files.createDirectories(path.getParent());
+      try (NativeImage image = new NativeImage(frame.width(), frame.height(), false)) {
+        for (int y = 0; y < frame.height(); y++) {
+          for (int x = 0; x < frame.width(); x++) {
+            image.setPixel(x, y, frame.pixels()[y * frame.width() + x]);
+          }
+        }
+        image.writeToFile(path);
+      }
+      return path;
+    } catch (IOException e) {
+      throw new GameTestAssertionException("could not write " + path, e);
+    }
+  }
+
+  private static Frame readPng(Path path) {
+    try (InputStream in = Files.newInputStream(path); NativeImage image = NativeImage.read(in)) {
+      int width = image.getWidth();
+      int height = image.getHeight();
+      int[] pixels = new int[width * height];
+      for (int y = 0; y < height; y++) {
+        for (int x = 0; x < width; x++) {
+          pixels[y * width + x] = image.getPixel(x, y);
+        }
+      }
+      return new Frame(pixels, width, height);
+    } catch (IOException e) {
+      throw new GameTestAssertionException("could not read golden " + path, e);
+    }
+  }
+
+  private static final class Frame {
+    private int[] pixels;
+    private int width;
+    private int height;
+
+    private Frame(int[] pixels, int width, int height) {
+      this.pixels = pixels;
+      this.width = width;
+      this.height = height;
+    }
+
+    private int[] pixels() {
+      return this.pixels;
+    }
+
+    private int width() {
+      return this.width;
+    }
+
+    private int height() {
+      return this.height;
+    }
+  }
+}

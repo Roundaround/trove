@@ -59,6 +59,7 @@ final class ClientTestRunner {
         for (String fqn : settings.tests) {
             long start = monotonicMs();
             System.out.println("[trove-gametest] >>> " + fqn);
+            context.setCurrentTest(fqn);
             try {
                 ClientTest test = instantiate(fqn);
                 test.runTest(context);
@@ -75,6 +76,7 @@ final class ClientTestRunner {
                 // cascading into every test after it (the old recover() only ran
                 // on failure, and only if the test had already acquired a world).
                 cleanup(context);
+                context.setCurrentTest(null);
             }
         }
 

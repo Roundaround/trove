@@ -2,6 +2,8 @@ package me.roundaround.trove.gametest;
 
 import me.roundaround.trove.event.ClientLifecycle;
 import me.roundaround.trove.event.Subscription;
+import me.roundaround.trove.gametest.screenshot.ScreenshotHarness;
+import me.roundaround.trove.gametest.screenshot.ScreenshotSpec;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.components.AbstractButton;
@@ -408,6 +410,55 @@ public final class ClientTestContext {
      */
     static com.mojang.blaze3d.pipeline.RenderTarget mainRenderTarget(Minecraft mc) {
         return mc.gameRenderer.mainRenderTarget();
+    }
+
+    // ------------------------------------------------------------------
+    // Golden screenshots
+    // ------------------------------------------------------------------
+
+    private ScreenshotHarness screenshotHarness;
+    private String currentTestClassName;
+
+    /** Full-frame golden compare; equivalent to {@code assertScreenshot(ScreenshotSpec.named(name))}. */
+    public void assertScreenshot(String name) {
+        this.assertScreenshot(ScreenshotSpec.named(name));
+    }
+
+    /**
+     * Capture the frame (in memory), apply the spec's redactions and crop, and
+     * compare against the golden PNG resolved from the build's golden dirs.
+     * Implicitly {@link #stabilizeForScreenshots() stabilizes} first. A missing
+     * golden is a hard fail (the capture is saved for review); with
+     * {@code -PupdateGoldens} the processed capture is written back to the
+     * golden's source location instead and the assertion passes.
+     */
+    public void assertScreenshot(ScreenshotSpec spec) {
+        this.screenshotHarness().assertScreenshot(spec);
+    }
+
+    /**
+     * Pin the capture environment (windowed 854x480, GUI scale 2 by default —
+     * see the Allay {@code screenshots} DSL). Runs implicitly on the first
+     * {@link #assertScreenshot}; call it directly to take the window resize
+     * early. Restored through the cleanup stack after the test.
+     */
+    public void stabilizeForScreenshots() {
+        this.screenshotHarness().stabilize();
+    }
+
+    private ScreenshotHarness screenshotHarness() {
+        if (this.screenshotHarness == null) {
+            this.screenshotHarness = new ScreenshotHarness(
+                    this, ClientTestContext::mainRenderTarget, () -> this.currentTestClassName);
+        }
+        return this.screenshotHarness;
+    }
+
+    /** Set by the runner around each test; golden and artifact paths key off the simple class name. */
+    void setCurrentTest(String testFqn) {
+        this.currentTestClassName = testFqn == null
+                ? null
+                : testFqn.substring(testFqn.lastIndexOf('.') + 1);
     }
 
     // ------------------------------------------------------------------

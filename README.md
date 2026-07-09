@@ -2,7 +2,7 @@
 
 A shared library for Minecraft mods on **Minecraft 26.1+**, consumed as a binary JAR and folded into the consumer mod's namespace by [Allay](../allay/README.md)'s library-bundling pipeline. Trove is the successor to [RoundaLib](../roundalib/) — re-architected from scratch around official Mojang mappings, loader-agnostic public APIs, and binary-only consumption.
 
-> **Status:** v1.5.0+26.2 (and v1.5.0+26.1 on the 26.1 line — equal minors carry equal feature sets), pre-first-public-release. Trove ships on **Fabric, NeoForge, and Forge** — `core` and `gametest` per-loader, the rest loader-neutral — plus a BOM. 1.5.0 adds the color picker + `ColorConfigOption` and golden-screenshot assertions for client game tests.
+> **Status:** v1.6.0+26.2 (and v1.6.0+26.1 on the 26.1 line — equal minors carry equal feature sets), pre-first-public-release. Trove ships on **Fabric, NeoForge, and Forge** — `core` and `gametest` per-loader, the rest loader-neutral — plus a BOM. 1.6.0 adds read-only config screens and detached in-memory config stores.
 
 ## Modules
 

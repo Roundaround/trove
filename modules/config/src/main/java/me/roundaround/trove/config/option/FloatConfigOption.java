@@ -23,7 +23,8 @@ public class FloatConfigOption extends ConfigOption<Float> {
 
   @Override
   public void deserialize(Object data) {
-    this.setValue(((Double) data).floatValue());
+    // Number-tolerant: TOML hands back Double, NBT-backed stores Float, etc.
+    this.setValue(((Number) data).floatValue());
   }
 
   public Float getMinValue() {

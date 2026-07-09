@@ -21,6 +21,12 @@ public class IntConfigOption extends ConfigOption<Integer> {
     this.step = builder.step;
   }
 
+  @Override
+  public void deserialize(Object data) {
+    // Number-tolerant: stores may hand back Integer, Long, or Double shapes.
+    this.setValue(((Number) data).intValue());
+  }
+
   public Integer getMinValue() {
     return this.minValue;
   }

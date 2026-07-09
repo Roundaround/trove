@@ -20,6 +20,8 @@ public abstract class Control<D, O extends ConfigOption<D>> extends LinearLayout
   // option's pending value.
   protected final Subject<Boolean> valid = Subject.of(true);
 
+  protected boolean forcedDisabled = false;
+
   protected Control(Minecraft client, O option, int width, int height) {
     super(Axis.HORIZONTAL, width, height);
 
@@ -53,7 +55,17 @@ public abstract class Control<D, O extends ConfigOption<D>> extends LinearLayout
     return Observable.subscribeAll(
         this.getOption().pendingValue,
         this.getOption().isDisabled,
-        this::update);
+        (value, isDisabled) -> this.update(value, isDisabled || this.forcedDisabled));
+  }
+
+  /**
+   * Force this control into its disabled presentation regardless of the
+   * option's own disabled state — the read-only config screen's mechanism.
+   * Purely a view-layer override; the option itself is never touched.
+   */
+  public void setForcedDisabled(boolean forcedDisabled) {
+    this.forcedDisabled = forcedDisabled;
+    this.update(this.option.getPendingValue(), this.option.isDisabled() || forcedDisabled);
   }
 
   public void tick() {

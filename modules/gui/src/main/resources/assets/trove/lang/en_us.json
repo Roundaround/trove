@@ -4,6 +4,7 @@
   "${modId}.trove.close.tooltip": "Close",
   "${modId}.trove.discard.tooltip": "Discard changes",
   "${modId}.trove.save.tooltip": "Save changes",
+  "${modId}.trove.config.read_only": "These settings are view-only and cannot be changed.",
   "${modId}.trove.up.tooltip": "Move up",
   "${modId}.trove.down.tooltip": "Move down",
   "${modId}.trove.left.tooltip": "Move left",

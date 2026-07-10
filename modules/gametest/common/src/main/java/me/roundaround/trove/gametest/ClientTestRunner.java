@@ -56,6 +56,12 @@ final class ClientTestRunner {
         // run before we start creating more.
         purgeTestWorlds(context);
 
+        // Keep the single-player server ticking even when the automated test window loses focus.
+        // Otherwise pause-on-lost-focus opens the pause menu mid-test and freezes the integrated
+        // server, so settle()/waitFor() (which wait on server ticks) time out — seen on loaders
+        // with slower cold world-gen, where the window drops focus during the long load.
+        context.runOnClient(mc -> mc.options.pauseOnLostFocus = false);
+
         for (String fqn : settings.tests) {
             long start = monotonicMs();
             System.out.println("[trove-gametest] >>> " + fqn);

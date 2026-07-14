@@ -3,6 +3,7 @@ package me.roundaround.trove.neoforge.resource;
 import me.roundaround.trove.Trove;
 import me.roundaround.trove.resource.BuiltinResourcePack;
 import me.roundaround.trove.resource.PackActivation;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.packs.PackLocationInfo;
 import net.minecraft.server.packs.PackSelectionConfig;
 import net.minecraft.server.packs.PackType;
@@ -67,7 +68,7 @@ public final class NeoForgeBuiltinResourcePackBridge implements BuiltinResourceP
         PackLocationInfo locationInfo = new PackLocationInfo(
                 "mod/" + registration.id(),
                 registration.packName(),
-                PackSource.DEFAULT,
+                packSource(registration.activation()),
                 Optional.of(new KnownPack("neoforge", "mod/" + registration.id(), version)));
 
         Pack.ResourcesSupplier resources = new JarContentsPackResources.JarContentsResourcesSupplier(
@@ -90,5 +91,16 @@ public final class NeoForgeBuiltinResourcePackBridge implements BuiltinResourceP
             return;
         }
         event.addRepositorySource(packConsumer -> packConsumer.accept(pack));
+    }
+
+    // Vanilla auto-adds a source's packs to every NEW world's selection when
+    // addAutomatically is set (MinecraftServer.configurePackRepository). Only
+    // non-NORMAL activations want that; PackSource.DEFAULT would force NORMAL
+    // packs into every fresh world.
+    private static PackSource packSource(PackActivation activation) {
+        return PackSource.create(
+                (name) -> Component.translatable("pack.nameAndSource", name,
+                        Component.translatable("pack.source.builtin")),
+                activation != PackActivation.NORMAL);
     }
 }

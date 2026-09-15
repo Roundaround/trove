@@ -1,6 +1,6 @@
 package me.roundaround.trove.client.gui.util;
 
-import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import me.roundaround.trove.client.gui.mixin.GuiGraphicsExtractorAccessor;
 import me.roundaround.trove.client.gui.render.state.HorizontalColoredQuadGuiElementRenderState;
 import me.roundaround.trove.client.gui.render.state.VerticalColoredQuadGuiElementRenderState;

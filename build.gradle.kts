@@ -41,7 +41,7 @@ version = "${properties["mod_version"]}+${properties["minecraft_version"]}"
 // →13 again when Forge 26.2 (65.0.0) shipped and Forge was restored.)
 private val perLoaderModules = listOf("core", "gametest")
 private val loaderNeutralModules = listOf("common", "observables", "network", "config", "gui", "config-gui", "datagen")
-private val troveLoaders = listOf("fabric", "neoforge", "forge")
+private val troveLoaders = listOf("fabric") // neoforge + forge deferred: no 26.3 build upstream yet
 
 dependencies {
     constraints {

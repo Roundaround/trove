@@ -1,5 +1,6 @@
 package me.roundaround.trove.gametest;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import me.roundaround.trove.event.ClientLifecycle;
 import me.roundaround.trove.event.Subscription;
 import me.roundaround.trove.gametest.screenshot.ScreenshotHarness;
@@ -516,7 +517,7 @@ public final class ClientTestContext {
         // needed). The modifier bits ride on the MouseButtonInfo, so a widget that
         // reads input.hasControlDown() etc. sees them without a real key held down.
         if (widget instanceof AbstractButton button) {
-            button.onPress(new MouseButtonInfo(0, modifiers));
+            button.onPress(new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, modifiers));
             return;
         }
         throw new GameTestAssertionException(

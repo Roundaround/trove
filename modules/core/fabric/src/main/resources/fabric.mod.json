@@ -15,7 +15,7 @@
     "trove-fabric-core.mixins.json"
   ],
   "depends": {
-    "minecraft": "26.1.*",
+    "minecraft": ">=26.1",
     "fabricloader": ">=0.16.0"
   }
 }

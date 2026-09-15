@@ -1,5 +1,6 @@
 package me.roundaround.trove.client.gui.screen;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import me.roundaround.trove.client.gui.icon.BuiltinIcon;
 import me.roundaround.trove.client.gui.layout.NonPositioningLayoutWidget;
 import me.roundaround.trove.client.gui.layout.linear.LinearLayoutWidget;
@@ -13,7 +14,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.InputQuirks;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -77,7 +77,7 @@ public abstract class ConfigOptionSubScreen<D, O extends ConfigOption<D>> extend
 
   @Override
   public boolean keyPressed(KeyEvent input) {
-    if (input.input() == GLFW.GLFW_KEY_R) {
+    if (input.input() == InputConstants.KEY_R) {
       if (input.hasControlDown()) {
         this.resetToDefault();
         return true;

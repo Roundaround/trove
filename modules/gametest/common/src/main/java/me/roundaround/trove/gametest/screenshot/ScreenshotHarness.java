@@ -291,7 +291,7 @@ public final class ScreenshotHarness {
    */
   private void parkPointer() {
     this.context.runOnClient(mc -> {
-      org.lwjgl.glfw.GLFW.glfwSetCursorPos(mc.getWindow().handle(), 0, 0);
+      org.lwjgl.sdl.SDLMouse.SDL_WarpMouseInWindow(mc.getWindow().handle(), 0f, 0f);
       forceTrackedMousePosition(mc, 0, 0);
     });
     // Let a frame render with the parked position so stale hover leaves the target.

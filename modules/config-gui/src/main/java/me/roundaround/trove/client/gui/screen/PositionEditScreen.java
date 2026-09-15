@@ -1,5 +1,6 @@
 package me.roundaround.trove.client.gui.screen;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import me.roundaround.trove.client.gui.icon.BuiltinIcon;
 import me.roundaround.trove.client.gui.layout.linear.LinearLayoutWidget;
 import me.roundaround.trove.client.gui.util.GuiUtil;
@@ -10,7 +11,6 @@ import me.roundaround.trove.config.value.Position;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -56,10 +56,10 @@ public abstract class PositionEditScreen extends ConfigOptionSubScreen<Position,
   @Override
   public boolean keyPressed(KeyEvent input) {
     Position.Direction direction = switch (input.input()) {
-      case GLFW.GLFW_KEY_UP -> Position.Direction.UP;
-      case GLFW.GLFW_KEY_DOWN -> Position.Direction.DOWN;
-      case GLFW.GLFW_KEY_LEFT -> Position.Direction.LEFT;
-      case GLFW.GLFW_KEY_RIGHT -> Position.Direction.RIGHT;
+      case InputConstants.KEY_UP -> Position.Direction.UP;
+      case InputConstants.KEY_DOWN -> Position.Direction.DOWN;
+      case InputConstants.KEY_LEFT -> Position.Direction.LEFT;
+      case InputConstants.KEY_RIGHT -> Position.Direction.RIGHT;
       default -> null;
     };
 
@@ -78,7 +78,7 @@ public abstract class PositionEditScreen extends ConfigOptionSubScreen<Position,
       return true;
     }
 
-    if (click.button() == 0 && this.supportsDragging() && this.isInDraggableRegion(click.x(), click.y())) {
+    if (click.button() == InputConstants.MOUSE_BUTTON_LEFT && this.supportsDragging() && this.isInDraggableRegion(click.x(), click.y())) {
       this.draggingPosition = true;
       this.dragStartValue = this.getValue();
       this.dragStartMouseX = click.x();
@@ -91,7 +91,7 @@ public abstract class PositionEditScreen extends ConfigOptionSubScreen<Position,
 
   @Override
   public boolean mouseDragged(MouseButtonEvent click, double deltaX, double deltaY) {
-    if (this.draggingPosition && click.button() == 0) {
+    if (this.draggingPosition && click.button() == InputConstants.MOUSE_BUTTON_LEFT) {
       int dx = (int) Math.round(click.x() - this.dragStartMouseX);
       int dy = (int) Math.round(click.y() - this.dragStartMouseY);
       Position next = new Position(this.dragStartValue.x() + dx, this.dragStartValue.y() + dy);
@@ -106,7 +106,7 @@ public abstract class PositionEditScreen extends ConfigOptionSubScreen<Position,
 
   @Override
   public boolean mouseReleased(MouseButtonEvent click) {
-    if (this.draggingPosition && click.button() == 0) {
+    if (this.draggingPosition && click.button() == InputConstants.MOUSE_BUTTON_LEFT) {
       this.draggingPosition = false;
       return true;
     }

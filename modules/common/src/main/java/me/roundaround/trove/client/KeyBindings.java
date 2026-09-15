@@ -1,10 +1,8 @@
 package me.roundaround.trove.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import com.mojang.blaze3d.platform.Window;
 import me.roundaround.trove.mixin.KeyMappingAccessor;
 import net.minecraft.client.KeyMapping;
-import net.minecraft.client.Minecraft;
 
 import java.util.List;
 import java.util.Objects;
@@ -45,7 +43,7 @@ public final class KeyBindings {
 
     /**
      * Whether {@code keyMapping}'s bound key is physically held down right now, polled straight from
-     * GLFW. Unlike {@link KeyMapping#isDown()}, this stays correct while a {@code Screen} (e.g. a
+     * SDL. Unlike {@link KeyMapping#isDown()}, this stays correct while a {@code Screen} (e.g. a
      * container/inventory screen) is open — vanilla stops updating the keybind's pressed flag in that
      * state — which makes it the right primitive for "hold this key to reveal something" behaviour
      * inside a GUI. Returns {@code false} for an unbound key, for a non-keyboard binding (mouse
@@ -60,20 +58,12 @@ public final class KeyBindings {
         if (key == null || key.equals(InputConstants.UNKNOWN)) {
             return false;
         }
-        if (key.getType() != InputConstants.Type.KEYSYM) {
-            // GLFW polling here is keyboard-only; mouse-button bindings have no screen-safe poll, so
+        if (key.getType() != InputConstants.Type.KEYBOARD) {
+            // SDL polling here is keyboard-only; mouse-button bindings have no screen-safe poll, so
             // fall back to the keybind's own flag (best-effort, accurate outside screens).
             return keyMapping.isDown();
         }
 
-        Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft == null) {
-            return false;
-        }
-        Window window = minecraft.getWindow();
-        if (window == null) {
-            return false;
-        }
-        return InputConstants.isKeyDown(window, key.getValue());
+        return InputConstants.isKeyDown(key.getValue());
     }
 }

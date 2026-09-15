@@ -1,5 +1,6 @@
 package me.roundaround.trove.client.gui.widget.color;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import me.roundaround.trove.client.gui.util.GuiUtil;
 import me.roundaround.trove.client.gui.util.IntRect;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -10,7 +11,6 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.function.Supplier;
 
@@ -107,8 +107,8 @@ class GradientStripWidget extends AbstractWidget {
   @Override
   public boolean keyPressed(KeyEvent input) {
     float step = input.hasShiftDown() ? STEP_COARSE : STEP_FINE;
-    int towardZero = this.vertical ? GLFW.GLFW_KEY_UP : GLFW.GLFW_KEY_LEFT;
-    int towardOne = this.vertical ? GLFW.GLFW_KEY_DOWN : GLFW.GLFW_KEY_RIGHT;
+    int towardZero = this.vertical ? InputConstants.KEY_UP : InputConstants.KEY_LEFT;
+    int towardOne = this.vertical ? InputConstants.KEY_DOWN : InputConstants.KEY_RIGHT;
 
     if (input.input() == towardZero) {
       this.apply(this.fraction - step);

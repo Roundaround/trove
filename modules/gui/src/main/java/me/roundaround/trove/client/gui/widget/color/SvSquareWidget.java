@@ -1,5 +1,6 @@
 package me.roundaround.trove.client.gui.widget.color;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import me.roundaround.trove.client.gui.util.GuiUtil;
 import me.roundaround.trove.client.gui.util.IntRect;
 import me.roundaround.trove.util.Color;
@@ -11,7 +12,6 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
-import org.lwjgl.glfw.GLFW;
 
 /**
  * The saturation/value plane for the current hue: a horizontal white-to-hue
@@ -76,10 +76,10 @@ class SvSquareWidget extends AbstractWidget {
   public boolean keyPressed(KeyEvent input) {
     float step = input.hasShiftDown() ? STEP_COARSE : STEP_FINE;
     switch (input.input()) {
-      case GLFW.GLFW_KEY_LEFT -> this.apply(this.saturation - step, this.value);
-      case GLFW.GLFW_KEY_RIGHT -> this.apply(this.saturation + step, this.value);
-      case GLFW.GLFW_KEY_UP -> this.apply(this.saturation, this.value + step);
-      case GLFW.GLFW_KEY_DOWN -> this.apply(this.saturation, this.value - step);
+      case InputConstants.KEY_LEFT -> this.apply(this.saturation - step, this.value);
+      case InputConstants.KEY_RIGHT -> this.apply(this.saturation + step, this.value);
+      case InputConstants.KEY_UP -> this.apply(this.saturation, this.value + step);
+      case InputConstants.KEY_DOWN -> this.apply(this.saturation, this.value - step);
       default -> {
         return super.keyPressed(input);
       }

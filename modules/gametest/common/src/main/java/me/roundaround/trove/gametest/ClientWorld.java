@@ -22,6 +22,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stat;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
@@ -385,7 +386,7 @@ public final class ClientWorld implements AutoCloseable {
         context.runOnClient(mc -> {
             LocalPlayer player = requirePlayer(mc);
             mc.gameMode.attack(player, target);
-            player.swing(InteractionHand.MAIN_HAND);
+            player.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
         });
         context.waitTick();
     }
@@ -403,7 +404,7 @@ public final class ClientWorld implements AutoCloseable {
             }
             LocalPlayer player = requirePlayer(mc);
             mc.gameMode.attack(player, target);
-            player.swing(InteractionHand.MAIN_HAND);
+            player.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
             return true;
         });
         context.waitTick();

@@ -1,5 +1,6 @@
 package me.roundaround.trove.client.gui.widget;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import me.roundaround.trove.client.gui.layout.LayoutHook;
 import me.roundaround.trove.client.gui.layout.screen.ThreeSectionLayoutWidget;
 import me.roundaround.trove.client.gui.util.GuiUtil;
@@ -415,7 +416,7 @@ public abstract class FlowListWidget<E extends FlowListWidget.Entry> extends Abs
   }
 
   protected boolean isSelectButton(int button) {
-    return button == 0;
+    return button == InputConstants.MOUSE_BUTTON_LEFT;
   }
 
   @Override
@@ -462,7 +463,7 @@ public abstract class FlowListWidget<E extends FlowListWidget.Entry> extends Abs
       return true;
     }
 
-    if (click.button() != 0 || !this.scrolling) {
+    if (click.button() != InputConstants.MOUSE_BUTTON_LEFT || !this.scrolling) {
       return false;
     }
 
@@ -663,7 +664,7 @@ public abstract class FlowListWidget<E extends FlowListWidget.Entry> extends Abs
   }
 
   protected void updateScrollingState(MouseButtonEvent click) {
-    this.scrolling = click.button() == 0 && click.x() >= (double) this.scrollbarX &&
+    this.scrolling = click.button() == InputConstants.MOUSE_BUTTON_LEFT && click.x() >= (double) this.scrollbarX &&
                      click.x() < (this.scrollbarX + GuiUtil.SCROLLBAR_WIDTH);
   }
 

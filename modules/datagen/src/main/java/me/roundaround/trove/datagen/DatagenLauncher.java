@@ -55,8 +55,13 @@ public final class DatagenLauncher {
       providers.add((AllayDataGenerator) Class.forName(fqn).getDeclaredConstructor().newInstance());
     }
 
+    // World-layer registries first, then the reloadable layer (loot tables,
+    // recipes, advancements, predicates, ...) built on top; providers get the
+    // superset so every registry-backed reference resolves.
+    CompletableFuture<HolderLookup.Provider> worldRegistries =
+        CompletableFuture.supplyAsync(VanillaRegistries::createWorldLookup, Util.backgroundExecutor());
     CompletableFuture<HolderLookup.Provider> registries =
-        CompletableFuture.supplyAsync(VanillaRegistries::createLookup, Util.backgroundExecutor());
+        worldRegistries.thenApplyAsync(VanillaRegistries::createReloadableLookup, Util.backgroundExecutor());
 
     DataGenerator generator = new DataGenerator.Uncached(output);
     Pack pack = new Pack(generator.getVanillaPack(true), modId, registries);

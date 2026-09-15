@@ -1,38 +1,42 @@
 package me.roundaround.trove.datagen.provider;
 
-import com.google.common.collect.Sets;
+import com.google.gson.JsonElement;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.JsonOps;
+import com.mojang.serialization.Lifecycle;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.Stream;
 import me.roundaround.trove.datagen.ModOutput;
 import net.minecraft.advancements.Advancement;
-import net.minecraft.advancements.AdvancementHolder;
-import net.minecraft.advancements.triggers.CriteriaTriggers;
-import net.minecraft.advancements.triggers.ImpossibleTrigger;
+import net.minecraft.core.Holder;
+import net.minecraft.core.HolderGetter;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BootstrapRegistry;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.CachedOutput;
 import net.minecraft.data.DataProvider;
 import net.minecraft.data.PackOutput;
-import net.minecraft.data.recipes.RecipeBuilder;
-import net.minecraft.data.recipes.RecipeOutput;
 import net.minecraft.data.recipes.RecipeProvider;
+import net.minecraft.data.worldgen.BootstrapContext;
+import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.crafting.Recipe;
-import org.jspecify.annotations.Nullable;
 
 /**
- * Loader-neutral recipe datagen helper. Vanilla
- * {@link net.minecraft.data.recipes.RecipeProvider.Runner} (RecipeProvider.java:861)
- * owns all the RecipeOutput plumbing (advancement wiring, dedup, save to the
- * RECIPE / ADVANCEMENT element path providers), but it is a {@code protected
- * abstract static class} — inaccessible from another package. So this re-hosts
- * Runner's {@code run()} body verbatim (RecipeProvider.java:870-925) as a direct
- * {@link DataProvider}. The consumer overrides
- * {@link #createRecipeProvider(HolderLookup.Provider, RecipeOutput)} and returns
- * a {@link Provider} whose {@code buildRecipes()} emits the mod's recipes,
- * exactly as it would for vanilla's Runner.
+ * Loader-neutral recipe datagen helper. Since 26.3 recipes and advancements are
+ * reloadable registries: a vanilla {@link RecipeProvider} is fed a
+ * {@link BootstrapContext} for each and registers into them, and the registry
+ * dump (not the provider) writes the JSON. Vanilla's dump is whole-registry, so
+ * this re-hosts the two halves as a direct {@link DataProvider}: it supplies
+ * collecting contexts, runs the consumer's {@code buildRecipes()}, then encodes
+ * ONLY what was registered into {@code data/<modId>/recipe/} and
+ * {@code data/<modId>/advancement/}.
  *
  * <p>Vanilla's {@link RecipeProvider#buildRecipes()} is {@code protected}, so a
  * cross-package caller cannot invoke it on a bare {@link RecipeProvider}. The
@@ -43,80 +47,55 @@ import org.jspecify.annotations.Nullable;
  * helper in scope.
  */
 public abstract class AllayRecipeProvider implements DataProvider {
-  private final PackOutput packOutput;
+  private final ModOutput output;
   private final CompletableFuture<HolderLookup.Provider> registries;
-  private final String modId;
 
-  // Mirrors RecipeProvider.Runner ctor (RecipeProvider.java:865):
-  // (PackOutput, CompletableFuture<HolderLookup.Provider>).
   protected AllayRecipeProvider(ModOutput output, CompletableFuture<HolderLookup.Provider> registries) {
-    this.packOutput = output;
+    this.output = output;
     this.registries = registries;
-    this.modId = output.modId();
   }
 
-  // Re-hosts RecipeProvider.Runner#run (RecipeProvider.java:870-925) verbatim:
-  // builds the anonymous RecipeOutput that dedupes, saves recipes to the RECIPE
-  // element path provider and advancements to the ADVANCEMENT element path
-  // provider, then invokes the consumer's buildRecipes().
   @Override
   public final CompletableFuture<?> run(CachedOutput cache) {
     return this.registries.thenCompose(registries -> {
-      final PackOutput.PathProvider recipePathProvider =
-          this.packOutput.createRegistryElementsPathProvider(Registries.RECIPE);
-      final PackOutput.PathProvider advancementPathProvider =
-          this.packOutput.createRegistryElementsPathProvider(Registries.ADVANCEMENT);
-      final Set<ResourceKey<Recipe<?>>> allRecipes = Sets.newHashSet();
-      final List<CompletableFuture<?>> tasks = new ArrayList<>();
-      RecipeOutput recipeOutput = new RecipeOutput() {
+      CollectingContext<Recipe<?>> recipes = new CollectingContext<>(registries, Registries.RECIPE);
+      CollectingContext<Advancement> advancements = new CollectingContext<>(registries, Registries.ADVANCEMENT);
+      this.createRecipeProvider(registries, recipes, advancements).buildRecipes();
+
+      // Recipes reference advancements (and vice versa) by holder, so the
+      // serialization context must resolve the just-collected entries too.
+      RegistryOps<JsonElement> ops = RegistryOps.create(JsonOps.INSTANCE, new RegistryOps.RegistryInfoLookup() {
         @Override
-        public void accept(ResourceKey<Recipe<?>> id, Recipe<?> recipe, @Nullable AdvancementHolder advancementHolder) {
-          if (!allRecipes.add(id)) {
-            throw new IllegalStateException("Duplicate recipe " + id.identifier());
+        @SuppressWarnings("unchecked")
+        public <T> Optional<HolderGetter<T>> lookup(ResourceKey<? extends Registry<? extends T>> key) {
+          if (key.equals(Registries.RECIPE)) {
+            return Optional.of((HolderGetter<T>) recipes.lookup);
           }
-          this.saveRecipe(id, recipe);
-          if (advancementHolder != null) {
-            this.saveAdvancement(advancementHolder);
+          if (key.equals(Registries.ADVANCEMENT)) {
+            return Optional.of((HolderGetter<T>) advancements.lookup);
           }
+          return registries.lookup(key).map(lookup -> lookup);
         }
+      });
 
-        @Override
-        public Advancement.Builder advancement() {
-          return Advancement.Builder.recipeAdvancement().parent(RecipeBuilder.ROOT_RECIPE_ADVANCEMENT);
-        }
-
-        @Override
-        public void includeRootAdvancement() {
-          AdvancementHolder root = Advancement.Builder.recipeAdvancement()
-              .addCriterion("impossible", CriteriaTriggers.IMPOSSIBLE.createCriterion(new ImpossibleTrigger.TriggerInstance()))
-              .build(RecipeBuilder.ROOT_RECIPE_ADVANCEMENT);
-          this.saveAdvancement(root);
-        }
-
-        private void saveRecipe(ResourceKey<Recipe<?>> id, Recipe<?> recipe) {
-          tasks.add(DataProvider.saveStable(cache, registries, Recipe.CODEC, recipe, recipePathProvider.json(id.identifier())));
-        }
-
-        private void saveAdvancement(AdvancementHolder advancementHolder) {
-          tasks.add(DataProvider.saveStable(
-              cache, registries, Advancement.CODEC, advancementHolder.value(), advancementPathProvider.json(advancementHolder.id())));
-        }
-      };
-      this.createRecipeProvider(registries, recipeOutput).buildRecipes();
+      List<CompletableFuture<?>> tasks = new ArrayList<>();
+      tasks.add(recipes.save(cache, ops, Recipe.DIRECT_CODEC, this.output.createRegistryElementsPathProvider(Registries.RECIPE)));
+      tasks.add(advancements.save(cache, ops, Advancement.CODEC, this.output.createRegistryElementsPathProvider(Registries.ADVANCEMENT)));
       return CompletableFuture.allOf(tasks.toArray(CompletableFuture[]::new));
     });
   }
 
   @Override
   public final String getName() {
-    return "Recipes (" + this.modId + ")";
+    return "Recipes (" + this.output.modId() + ")";
   }
 
-  // Mirrors RecipeProvider.Runner#createRecipeProvider (RecipeProvider.java:927):
-  // protected abstract RecipeProvider createRecipeProvider(HolderLookup.Provider, RecipeOutput).
+  // Mirrors RecipeProvider.Runner#createRecipeProvider:
+  // protected abstract RecipeProvider createRecipeProvider(HolderLookup.Provider, BootstrapContext<Recipe<?>>, BootstrapContext<Advancement>).
   // Returns the public Provider subclass so the re-hosted run() can invoke
   // buildRecipes() (vanilla's is protected and unreachable cross-package).
-  protected abstract Provider createRecipeProvider(HolderLookup.Provider registries, RecipeOutput output);
+  protected abstract Provider createRecipeProvider(
+      HolderLookup.Provider registries, BootstrapContext<Recipe<?>> recipes, BootstrapContext<Advancement> advancements);
 
   /**
    * Public extension point the consumer subclasses. Identical to a vanilla
@@ -125,11 +104,58 @@ public abstract class AllayRecipeProvider implements DataProvider {
    * package.
    */
   public abstract static class Provider extends RecipeProvider {
-    protected Provider(HolderLookup.Provider registries, RecipeOutput output) {
-      super(registries, output);
+    protected Provider(BootstrapContext<Recipe<?>> recipes, BootstrapContext<Advancement> advancements) {
+      super(recipes, advancements);
     }
 
     @Override
     public abstract void buildRecipes();
+  }
+
+  // A BootstrapContext that collects registrations for one registry and answers
+  // lookups of that registry with a vanilla BootstrapRegistry (lazy holders, so
+  // forward references between recipes and advancements resolve).
+  private static final class CollectingContext<T> implements BootstrapContext<T> {
+    private final HolderLookup.Provider registries;
+    private final ResourceKey<? extends Registry<T>> registryKey;
+    private final BootstrapRegistry<T> lookup;
+    private final Map<ResourceKey<T>, T> entries = new LinkedHashMap<>();
+
+    private CollectingContext(HolderLookup.Provider registries, ResourceKey<? extends Registry<T>> registryKey) {
+      this.registries = registries;
+      this.registryKey = registryKey;
+      this.lookup = new BootstrapRegistry<>(registryKey, Lifecycle.stable());
+    }
+
+    @Override
+    public Holder.Reference<T> register(ResourceKey<T> key, T value) {
+      if (this.entries.putIfAbsent(key, value) != null) {
+        throw new IllegalStateException("Duplicate registration for " + key.identifier());
+      }
+      return this.lookup.getOrThrow(key);
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public <S> HolderGetter<S> lookup(ResourceKey<? extends Registry<? extends S>> key) {
+      if (key.equals(this.registryKey)) {
+        return (HolderGetter<S>) this.lookup;
+      }
+      return this.registries.lookupOrThrow(key);
+    }
+
+    @Override
+    public <S> Stream<Holder.Reference<S>> listContextElements(ResourceKey<? extends Registry<? extends S>> key) {
+      return this.registries.lookupOrThrow(key).listElements();
+    }
+
+    private CompletableFuture<?> save(CachedOutput cache, RegistryOps<JsonElement> ops, Codec<T> codec, PackOutput.PathProvider pathProvider) {
+      List<CompletableFuture<?>> tasks = new ArrayList<>();
+      this.entries.forEach((key, value) -> {
+        JsonElement json = codec.encodeStart(ops, value).getOrThrow(IllegalStateException::new);
+        tasks.add(DataProvider.saveStable(cache, json, pathProvider.json(key.identifier())));
+      });
+      return CompletableFuture.allOf(tasks.toArray(CompletableFuture[]::new));
+    }
   }
 }

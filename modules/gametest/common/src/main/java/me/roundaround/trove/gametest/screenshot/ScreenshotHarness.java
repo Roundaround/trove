@@ -6,6 +6,7 @@ import com.mojang.blaze3d.platform.Window;
 import me.roundaround.trove.gametest.ClientTestContext;
 import me.roundaround.trove.gametest.GameTestAssertionException;
 import net.minecraft.client.Minecraft;
+import org.lwjgl.sdl.SDLVideo;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.components.AbstractWidget;
 
@@ -86,7 +87,17 @@ public final class ScreenshotHarness {
       restore[1] = window.getScreenHeight();
       restore[2] = mc.options.guiScale().get();
       restore[3] = mc.options.showAutosaveIndicator().get() ? 1 : 0;
+      // SDL silently drops SDL_SetWindowSize on a maximized/fullscreen window.
+      long handle = window.handle();
+      if ((SDLVideo.SDL_GetWindowFlags(handle) & (SDLVideo.SDL_WINDOW_FULLSCREEN | SDLVideo.SDL_WINDOW_MAXIMIZED)) != 0) {
+        SDLVideo.SDL_RestoreWindow(handle);
+        SDLVideo.SDL_SyncWindow(handle);
+      }
       window.setWindowed(this.windowWidth, this.windowHeight);
+      // setWindowed's size+position request gets reverted by some compositors
+      // (COSMIC over XWayland); a bare size request afterwards sticks.
+      SDLVideo.SDL_SetWindowSize(handle, this.windowWidth, this.windowHeight);
+      SDLVideo.SDL_SyncWindow(handle);
       mc.options.guiScale().set(this.guiScale);
       // The autosave toast fades in/out on the world-save cadence — a measured
       // run-to-run flake in the capture corner.
@@ -102,20 +113,43 @@ public final class ScreenshotHarness {
         mc.resizeGui();
       });
     });
-    this.context.waitTicks(3);
-
-    int[] actual = this.context.computeOnClient(mc -> {
-      RenderTarget target = this.renderTarget.apply(mc);
-      return new int[] {target.width, target.height};
-    });
+    // The main target only resizes once the window's pixel-size event is
+    // pumped, which the compositor may deliver a few frames late.
+    int[] actual = null;
+    for (int attempt = 0; attempt < 20; attempt++) {
+      this.context.waitTicks(2);
+      actual = this.context.computeOnClient(mc -> {
+        RenderTarget target = this.renderTarget.apply(mc);
+        return new int[] {target.width, target.height};
+      });
+      if (actual[0] == this.windowWidth && actual[1] == this.windowHeight) {
+        break;
+      }
+    }
     if (actual[0] != this.windowWidth || actual[1] != this.windowHeight) {
+      String windowState = this.context.computeOnClient(mc -> describeWindow(mc.getWindow()));
       throw new GameTestAssertionException(
-          "stabilizeForScreenshots: requested a %dx%d framebuffer but got %dx%d — the window manager"
-              + " or display scaling refused the size; goldens can't be captured reliably here"
-              .formatted(this.windowWidth, this.windowHeight, actual[0], actual[1]));
+          ("stabilizeForScreenshots: requested a %dx%d framebuffer but got %dx%d — the window manager"
+              + " or display scaling refused the size; goldens can't be captured reliably here (%s)")
+              .formatted(this.windowWidth, this.windowHeight, actual[0], actual[1], windowState));
     }
 
     this.stabilized = true;
+  }
+
+  private static String describeWindow(Window window) {
+    long handle = window.handle();
+    try (org.lwjgl.system.MemoryStack stack = org.lwjgl.system.MemoryStack.stackPush()) {
+      java.nio.IntBuffer w = stack.mallocInt(1);
+      java.nio.IntBuffer h = stack.mallocInt(1);
+      SDLVideo.SDL_GetWindowSize(handle, w, h);
+      String logical = w.get(0) + "x" + h.get(0);
+      SDLVideo.SDL_GetWindowSizeInPixels(handle, w, h);
+      return "sdl flags=0x%x, sdl size=%s, sdl pixels=%dx%d, window=%dx%d, screen=%dx%d, lastError='%s'".formatted(
+          SDLVideo.SDL_GetWindowFlags(handle), logical, w.get(0), h.get(0),
+          window.getWidth(), window.getHeight(), window.getScreenWidth(), window.getScreenHeight(),
+          org.lwjgl.sdl.SDLError.SDL_GetError());
+    }
   }
 
   public void assertScreenshot(ScreenshotSpec spec) {

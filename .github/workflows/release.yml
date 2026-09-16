@@ -8,7 +8,9 @@
 #
 # Secrets, set on the Roundaround org (or this repo):
 #   MAVEN_USER, MAVEN_PASS  credentials for the maven.rnda.dev releases repo.
-#   CI_TOKEN                read:repository, for the cross-repo Allay checkout.
+#
+# Allay is resolved from maven.rnda.dev, not checked out — so this needs no
+# cross-repo token, and cannot run before Allay itself is published.
 #
 # ACTION POLICY: actions/checkout is the only action used, pinned by commit SHA.
 # The Gitea runner's go-git cannot read some action repos' packfiles ("Unable to
@@ -24,6 +26,9 @@ on:
 permissions:
   contents: read
 
+env:
+  ALLAY_ARGS: "-Pallay_version=0.1.0 -Pallay_plugin_maven_local=false"
+
 jobs:
   publish:
     runs-on: ubuntu-latest
@@ -31,12 +36,6 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
-          path: trove
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          repository: Roundaround/allay
-          token: ${{ secrets.CI_TOKEN }}
-          path: allay
       # actions/setup-java does not resolve on the Gitea runner — go-git reports
       # "unsupported object type" reading that repo's packfile, while
       # actions/checkout from the same cache resolves fine. Pulling the JDKs
@@ -61,23 +60,21 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
         run: |
-          MOD=$(grep -oP '^mod_version=\K.*' trove/gradle.properties)
-          MC=$(grep -oP '^minecraft_version=\K.*' trove/gradle.properties)
+          MOD=$(grep -oP '^mod_version=\K.*' gradle.properties)
+          MC=$(grep -oP '^minecraft_version=\K.*' gradle.properties)
           EXPECTED="v${MOD}+${MC}"
           if [ "$TAG" != "$EXPECTED" ]; then
             echo "Tag $TAG does not match branch version $EXPECTED" >&2
             exit 1
           fi
-      - name: Publish Allay to Maven Local
-        run: ./allay/gradlew -p allay :plugin:publishToMavenLocal --warning-mode=fail
       - name: Build + verify
         run: |
-          ./trove/gradlew -p trove build --warning-mode=fail
-          ./trove/gradlew -p trove checkPomHygiene --warning-mode=fail \
+          ./gradlew build --warning-mode=fail $ALLAY_ARGS
+          ./gradlew checkPomHygiene --warning-mode=fail $ALLAY_ARGS \
             -PselfHostedMavenUser=stub -PselfHostedMavenPass=stub
       - name: Publish to maven.rnda.dev
         run: |
-          ./trove/gradlew -p trove publishAll --warning-mode=fail \
+          ./gradlew publishAll --warning-mode=fail $ALLAY_ARGS \
             -PselfHostedMavenUser="$MAVEN_USER" \
             -PselfHostedMavenPass="$MAVEN_PASS"
         env:

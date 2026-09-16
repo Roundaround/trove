@@ -1,8 +1,20 @@
 # Trove
 
-A shared library for Minecraft mods on **Minecraft 26.1+**, consumed as a binary JAR and folded into the consumer mod's namespace by [Allay](../allay/README.md)'s library-bundling pipeline. Trove is the successor to [RoundaLib](../roundalib/) — re-architected from scratch around official Mojang mappings, loader-agnostic public APIs, and binary-only consumption.
+A shared library for Minecraft mods on **Minecraft 26.1+**, consumed as a binary JAR and folded into the consumer mod's namespace by [Allay](https://src.rnda.dev/Roundaround/allay)'s library-bundling pipeline. Trove is the successor to RoundaLib — re-architected from scratch around official Mojang mappings, loader-agnostic public APIs, and binary-only consumption.
 
-> **Status:** v1.6.0+26.2 (and v1.6.0+26.1 on the 26.1 line — equal minors carry equal feature sets), pre-first-public-release. Trove ships on **Fabric, NeoForge, and Forge** — `core` and `gametest` per-loader, the rest loader-neutral — plus a BOM. 1.6.0 adds read-only config screens and detached in-memory config stores.
+## Supported versions
+
+Trove targets Fabric, NeoForge and Forge as co-equal loaders, and carries one branch per Minecraft line. A loader appears on a line as soon as that loader ships a build for it — lines already released never wait for a loader that is still catching up.
+
+| Minecraft | Branch | Version | Fabric | NeoForge | Forge |
+|---|---|---|---|---|---|
+| 26.3 | `main` | 1.6.0+26.3 | ✅ | ⏳ *no upstream build yet* | ⏳ *no upstream build yet* |
+| 26.2 | `26.2` | 1.6.0+26.2 | ✅ | ✅ | ✅ |
+| 26.1 | `26.1` | 1.6.0+26.1 | ✅ | ✅ | ✅ |
+
+Equal minors carry equal feature sets, so a ⏳ cell is a loader waiting on its own upstream toolchain, never a Trove feature gap. When NeoForge and Forge ship 26.3, they join `main` at the same 1.6.0 feature level without a Trove release being held back in the meantime.
+
+`core` and `gametest` publish once per loader; every other module is loader-neutral. 1.6.0 adds read-only config screens and detached in-memory config stores.
 
 ## Modules
 
@@ -24,16 +36,14 @@ A shared library for Minecraft mods on **Minecraft 26.1+**, consumed as a binary
 These rules override everything else:
 
 1. **No loader types in the public API.** `net.fabricmc.*`, `net.neoforged.*`, `net.minecraftforge.*`, `EnvType`, `Dist`, and event-bus types never appear on a public method signature, return type, or field. Loader-specific glue lives in `:fabric:` / `:neoforge:` / `:forge:` source sets, behind the loader-neutral API surface.
-2. **Binary-JAR consumption only.** Trove is never extracted into the consumer's source set. Allay reads the binary off the `troveBundle` configuration, scans bytecode, merges resources, and relocates via Shadow.
+2. **Binary-JAR consumption only.** Trove is never extracted into the consumer's source set. Allay reads the binary off the `libBundle` configuration, scans bytecode, merges resources, and relocates via Shadow.
 3. **MC 26.1+ only.** No obfuscation layer, no remap step, no intermediary publication — Trove targets versions that ship with official Mojang mappings.
 4. **Configuration-cache compatible by construction.** Inherited from Allay; Trove's build contributes no configuration-time I/O.
+5. **Loaders are added as upstream ships them, never in lockstep.** A Minecraft line goes out with whichever loaders have a build for it. Holding a release until every loader is ready would make the slowest loader set the pace for all of them, so the loader axis is deliberately allowed to be ragged at the newest line and converges as upstream catches up. See [Supported versions](#supported-versions).
 
 ## Consuming Trove
 
-```properties
-# gradle.properties (consumer)
-library_id=me.roundaround:trove
-```
+Trove is an ordinary Gradle dependency on the `libBundle` configuration Allay always creates. There is no `library { }` DSL block and no `library_id` property — bundling activates as soon as a `libBundle` dependency exists, and Allay derives the library's identity from the resolved artifact metadata.
 
 ```kotlin
 // build.gradle.kts (consumer)
@@ -41,24 +51,34 @@ plugins {
   id("me.roundaround.allay") version "x.y.z"
 }
 
-allay {
-  library {
-    version.set("1.2.0")    // pins trove-bom on troveBundle as a `platform`
-    perLoader.set(true)     // resolves trove-{module} → trove-{loader}-{module}
+repositories {
+  // exclusiveContent keeps this repo from serving anything else, and keeps
+  // anything else from serving Trove.
+  exclusiveContent {
+    forRepository { maven { url = uri("https://maven.rnda.dev/releases/") } }
+    filter { includeModuleByRegex("me\\.roundaround", "trove(-.+)?") }
   }
 }
 
 dependencies {
-  troveBundle("me.roundaround:trove-config-gui")
-  troveBundle("me.roundaround:trove-network")
+  // The BOM pins every module's version, so the module deps stay versionless.
+  libBundle(platform("me.roundaround:trove-bom:<version>"))
+
+  // core is per-loader — spell the loader segment. Everything else is
+  // loader-neutral and spelled once.
+  libBundle("me.roundaround:trove-fabric-core")
+  libBundle("me.roundaround:trove-config-gui")
+  libBundle("me.roundaround:trove-network")
   // Transitive closure (config → core/observables, config-gui → config/gui/observables)
   // flows from each module's published POM — no manual graph declaration needed.
 }
 ```
 
+`trove-{loader}-core` is the piece that makes the loader-neutral surface work at runtime: without it `PathAccessor.get()` and `Env.current()` throw `IllegalStateException`.
+
 Allay then, at the consumer's build:
 
-- Pulls Trove's binary JARs off `troveBundle`, scans them with ASM, and folds Trove's `@Mixin` / `@MixinEnv` / `@InjectedInterface` declarations into the consumer's manifest.
+- Pulls Trove's binary JARs off `libBundle`, scans them with ASM, and folds Trove's `@Mixin` / `@MixinEnv` / `@InjectedInterface` declarations into the consumer's manifest.
 - Merges `assets/trove/lang/*.json` into the consumer's lang, expanding `${modId}` against the consumer's mod ID.
 - Rewrites Trove's mixin configs (file names + `package` field) into the consumer's namespace.
 - Relocates `me.roundaround.trove.*` → `{groupId}.{modId}.trove.*` and `assets/trove/` → `assets/{modId}/` at Shadow time.
@@ -66,13 +86,11 @@ Allay then, at the consumer's build:
 
 End result: two consumer mods bundling different Trove versions never collide in a shared JVM, and the mod loader sees only the consumer's manifest — Trove is invisible.
 
-The integration showcase at [`../examplemod/`](../examplemod/) exercises every Trove module on all three loaders.
-
-> **Future plumbing rename:** Allay's `troveBundle` configuration becomes a generic `libBundle`. Migration is mechanical — change the configuration name in the consumer's `dependencies { … }` block. Trove's published coordinates are unchanged.
+The integration showcase at [`examplemod`](https://src.rnda.dev/Roundaround/mc-examplemod) exercises every Trove module on all three loaders.
 
 ## Data generation
 
-`trove-datagen` is a loader-neutral, Fabric-style data-generation helper API. It runs under Allay's `runData` task — a vanilla `net.minecraft.data` launcher with **no loader on the classpath** — and is discovered through Allay's `@DataGen` annotation. Generated assets land in the consumer's committed `src/main/generated` and are folded into the mod resources, so they ship in the JAR for all three loaders without re-running datagen. See [Allay's README — Data generation](../allay/README.md#data-generation) for the build-side wiring (`runData`, the `datagen { }` DSL, `@DataGen` discovery); this section covers the provider API.
+`trove-datagen` is a loader-neutral, Fabric-style data-generation helper API. It runs under Allay's `runData` task — a vanilla `net.minecraft.data` launcher with **no loader on the classpath** — and is discovered through Allay's `@DataGen` annotation. Generated assets land in the consumer's committed `src/main/generated` and are folded into the mod resources, so they ship in the JAR for all three loaders without re-running datagen. See [Allay's README — Data generation](https://src.rnda.dev/Roundaround/allay#data-generation) for the build-side wiring (`runData`, the `datagen { }` DSL, `@DataGen` discovery); this section covers the provider API.
 
 ### Entry contract
 
@@ -198,8 +216,8 @@ There is no `publishMod` workflow at the Trove level — Trove is a library, not
 
 ## See also
 
-- [`MIGRATION.md`](MIGRATION.md) — step-by-step guide for consumer mods upgrading from legacy RoundaLib to Trove (Gradle plugin swap, library_id property, package rename, replaced events).
+- [`MIGRATION.md`](MIGRATION.md) — step-by-step guide for consumer mods upgrading from legacy RoundaLib to Trove (Gradle plugin swap, `libBundle` dependencies, package rename, replaced events).
 - [`CLAUDE.md`](CLAUDE.md) — repo-local agent guidance.
-- [`../allay/README.md`](../allay/README.md) — the Gradle plugin that builds Trove and bundles it into consumer mods.
-- [`../examplemod/`](../examplemod/) — multi-loader integration example exercising every Trove module across all three loaders.
-- [`../roundalib/`](../roundalib/) — Trove's legacy predecessor (Fabric-only, read-only reference).
+- [Allay's README](https://src.rnda.dev/Roundaround/allay) — the Gradle plugin that builds Trove and bundles it into consumer mods.
+- [`examplemod`](https://src.rnda.dev/Roundaround/mc-examplemod) — multi-loader integration example exercising every Trove module across all three loaders.
+- RoundaLib — Trove's legacy predecessor (Fabric-only, read-only reference).

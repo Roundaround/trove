@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Repository state
 
-This repo is **mid-implementation**. The skeleton and all six module ports (`observables`, `core`, `network`, `gui`, `config`, `config-gui`) are landed on the **Fabric + NeoForge axis**, plus cross-cutting wiring and end-to-end consumer validation. The **Forge axis** is queued as the next implementation batch. (Earlier revisions of this file described the repo as "pre-implementation"; that wording is stale.)
+This repo implements the Trove shared library across several modules (loader-neutral abstractions plus per-loader bootstrap). Exactly which modules, loader axes, and Minecraft versions are currently landed — and whether any loader is temporarily ahead of or behind the others while its upstream toolchain catches up to a new MC release — evolves over time. This repo's [`README.md`](README.md) and the workspace [`TASKS.md`](../claude-workdir/TASKS.md) are the source of truth on current state. (Earlier revisions of this file called the repo "pre-implementation" / "mid-implementation"; that wording is stale.)
 
 The architecture below overrides any habits carried over from RoundaLib (the predecessor library being replaced; sibling checkout at `../roundalib/`).
 

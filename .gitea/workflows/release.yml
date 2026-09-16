@@ -9,6 +9,13 @@
 # Secrets, set on the Roundaround org (or this repo):
 #   MAVEN_USER, MAVEN_PASS  credentials for the maven.rnda.dev releases repo.
 #   CI_TOKEN                read:repository, for the cross-repo Allay checkout.
+#
+# ACTION POLICY: actions/checkout is the only action used, pinned by commit SHA.
+# The Gitea runner's go-git cannot read some action repos' packfiles ("Unable to
+# resolve v4: unsupported object type" — hit on actions/setup-java), so
+# everything else is a plain run step. Dependency/artifact caching and report
+# uploads are worth adding back once the runner is known to resolve those
+# actions; until then CI is slower but green.
 name: Release
 on:
   push:
@@ -21,22 +28,35 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
           path: trove
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: Roundaround/allay
           token: ${{ secrets.CI_TOKEN }}
           path: allay
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: |
-            17
-            25
-      - uses: gradle/actions/setup-gradle@v4
+      # actions/setup-java does not resolve on the Gitea runner — go-git reports
+      # "unsupported object type" reading that repo's packfile, while
+      # actions/checkout from the same cache resolves fine. Pulling the JDKs
+      # straight from the Adoptium API removes the dependency entirely.
+      # Gradle runs on 25 because Allay compiles consumers with options.release=25;
+      # 17 is Allay's own plugin toolchain.
+      - name: JDKs
+        run: |
+          set -euo pipefail
+          # $HOME, not /opt: the runner image may already be root, in which case
+          # sudo isn't installed.
+          for v in 17 25; do
+            mkdir -p "$HOME/jdks/$v"
+            curl -fsSL "https://api.adoptium.net/v3/binary/latest/$v/ga/linux/x64/jdk/hotspot/normal/eclipse" \
+              | tar -xz -C "$HOME/jdks/$v" --strip-components=1
+          done
+          "$HOME/jdks/25/bin/java" -version
+          echo "JAVA_HOME=$HOME/jdks/25" >> "$GITHUB_ENV"
+          echo "$HOME/jdks/25/bin" >> "$GITHUB_PATH"
+          echo "GRADLE_OPTS=-Dorg.gradle.java.installations.paths=$HOME/jdks/17,$HOME/jdks/25" >> "$GITHUB_ENV"
       - name: Tag must match gradle.properties
         env:
           TAG: ${{ gitea.ref_name }}

@@ -1,13 +1,13 @@
 # Every push to a version branch and every pull request builds Trove against a
 # freshly-built Allay and asserts the published-POM contract.
 #
-# Allay is checked out alongside and published to Maven Local rather than
-# resolved from maven.rnda.dev: that keeps CI green whether or not a release is
-# out, and it is what `allay_plugin_maven_local=true` in gradle.properties
-# already expects.
+# Allay is resolved from maven.rnda.dev like any consumer would — no cross-repo
+# checkout, no token, and the plugin-resolution path consumers actually use is
+# what gets tested. The cost is a hard dependency: this job cannot pass until
+# Allay is published. `allay_version` overrides the settings.gradle.kts default
+# so the repo keeps resolving a local SNAPSHOT during development.
 #
-# Secrets (only needed while the repos are private):
-#   CI_TOKEN  a token with read:repository, for the cross-repo Allay checkout.
+# No secrets.
 #
 # ACTION POLICY: actions/checkout is the only action used, pinned by commit SHA.
 # The Gitea runner's go-git cannot read some action repos' packfiles ("Unable to
@@ -25,18 +25,15 @@ on:
 permissions:
   contents: read
 
+env:
+  # The published Allay this repo builds against.
+  ALLAY_VERSION: "0.1.0"
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          path: trove
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          repository: Roundaround/allay
-          token: ${{ secrets.CI_TOKEN }}
-          path: allay
       # actions/setup-java does not resolve on the Gitea runner — go-git reports
       # "unsupported object type" reading that repo's packfile, while
       # actions/checkout from the same cache resolves fine. Pulling the JDKs
@@ -57,16 +54,17 @@ jobs:
           echo "JAVA_HOME=$HOME/jdks/25" >> "$GITHUB_ENV"
           echo "$HOME/jdks/25/bin" >> "$GITHUB_PATH"
           echo "GRADLE_OPTS=-Dorg.gradle.java.installations.paths=$HOME/jdks/17,$HOME/jdks/25" >> "$GITHUB_ENV"
-      - name: Publish Allay to Maven Local
-        run: ./allay/gradlew -p allay :plugin:publishToMavenLocal --warning-mode=fail
       - name: Build Trove
-        run: ./trove/gradlew -p trove build --configuration-cache --warning-mode=fail
+        run: |
+          ./gradlew build --configuration-cache --warning-mode=fail \
+            -Pallay_version=$ALLAY_VERSION -Pallay_plugin_maven_local=false
       # checkPomHygiene is notCompatibleWithConfigurationCache and needs
       # maven-publish applied, which the credentials gate keys off — hence the
       # stub credentials and the separate invocation.
       - name: Published-POM contract
         run: |
-          ./trove/gradlew -p trove checkPomHygiene --warning-mode=fail \
+          ./gradlew checkPomHygiene --warning-mode=fail \
+            -Pallay_version=$ALLAY_VERSION -Pallay_plugin_maven_local=false \
             -PselfHostedMavenUser=stub -PselfHostedMavenPass=stub
       - name: Reports
         if: failure()

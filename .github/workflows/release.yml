@@ -1,0 +1,65 @@
+# Cut a release with `git tag v1.6.0+26.3 && git push --tags` on the branch that
+# carries that Minecraft line. Publishes all Trove artifacts — the module JARs
+# plus the trove-bom POM — to https://maven.rnda.dev/releases/ via `publishAll`.
+#
+# Trove's version is `mod_version` + `minecraft_version` from gradle.properties
+# on the branch being tagged; the tag is a marker, not the source of the version.
+# The guard below refuses a tag that disagrees with the branch's properties.
+#
+# Secrets, set on the Roundaround org (or this repo):
+#   MAVEN_USER, MAVEN_PASS  credentials for the maven.rnda.dev releases repo.
+#   CI_TOKEN                read:repository, for the cross-repo Allay checkout.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          path: trove
+      - uses: actions/checkout@v4
+        with:
+          repository: Roundaround/allay
+          token: ${{ secrets.CI_TOKEN }}
+          path: allay
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            17
+            25
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Tag must match gradle.properties
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          MOD=$(grep -oP '^mod_version=\K.*' trove/gradle.properties)
+          MC=$(grep -oP '^minecraft_version=\K.*' trove/gradle.properties)
+          EXPECTED="v${MOD}+${MC}"
+          if [ "$TAG" != "$EXPECTED" ]; then
+            echo "Tag $TAG does not match branch version $EXPECTED" >&2
+            exit 1
+          fi
+      - name: Publish Allay to Maven Local
+        run: ./allay/gradlew -p allay :plugin:publishToMavenLocal --warning-mode=fail
+      - name: Build + verify
+        run: |
+          ./trove/gradlew -p trove build --warning-mode=fail
+          ./trove/gradlew -p trove checkPomHygiene --warning-mode=fail \
+            -PselfHostedMavenUser=stub -PselfHostedMavenPass=stub
+      - name: Publish to maven.rnda.dev
+        run: |
+          ./trove/gradlew -p trove publishAll --warning-mode=fail \
+            -PselfHostedMavenUser="$MAVEN_USER" \
+            -PselfHostedMavenPass="$MAVEN_PASS"
+        env:
+          MAVEN_USER: ${{ secrets.MAVEN_USER }}
+          MAVEN_PASS: ${{ secrets.MAVEN_PASS }}

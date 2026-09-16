@@ -1,0 +1,65 @@
+# Every push to a version branch and every pull request builds Trove against a
+# freshly-built Allay and asserts the published-POM contract.
+#
+# Allay is checked out alongside and published to Maven Local rather than
+# resolved from maven.rnda.dev: that keeps CI green whether or not a release is
+# out, and it is what `allay_plugin_maven_local=true` in gradle.properties
+# already expects.
+#
+# Secrets (only needed while the repos are private):
+#   CI_TOKEN  a token with read:repository, for the cross-repo Allay checkout.
+name: CI
+on:
+  push:
+    branches: [main, "26.1", "26.2", "26.3"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: trove
+      - uses: actions/checkout@v4
+        with:
+          repository: Roundaround/allay
+          token: ${{ secrets.CI_TOKEN }}
+          path: allay
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            17
+            25
+      - uses: gradle/actions/setup-gradle@v4
+      # Mojang jars, assets and natives, keyed on the Minecraft version this
+      # branch targets so each version branch keeps its own entry.
+      - id: mc
+        run: echo "version=$(grep -oP '^minecraft_version=\K.*' trove/gradle.properties)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.gradle/caches/allay
+          key: allay-game-${{ steps.mc.outputs.version }}
+      - name: Publish Allay to Maven Local
+        run: ./allay/gradlew -p allay :plugin:publishToMavenLocal --warning-mode=fail
+      - name: Build Trove
+        run: ./trove/gradlew -p trove build --configuration-cache --warning-mode=fail
+      # checkPomHygiene is notCompatibleWithConfigurationCache and needs
+      # maven-publish applied, which the credentials gate keys off — hence the
+      # stub credentials and the separate invocation.
+      - name: Published-POM contract
+        run: |
+          ./trove/gradlew -p trove checkPomHygiene --warning-mode=fail \
+            -PselfHostedMavenUser=stub -PselfHostedMavenPass=stub
+      - name: Build reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trove-reports
+          path: trove/**/build/reports/
+          if-no-files-found: ignore

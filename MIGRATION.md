@@ -1,7 +1,7 @@
 # Migrating from RoundaLib
 
 This guide walks a consumer mod through upgrading from legacy
-[**RoundaLib**](../roundalib/) to **Trove**, the v1.0.0 successor.
+**RoundaLib** to **Trove**, the v1.0.0 successor.
 Both libraries cover the same feature surface — config management,
 observables, GUI primitives, networking, config-GUI screens — but
 the consumption shape, build plugin, and a small set of API contracts
@@ -14,7 +14,7 @@ migration mechanics.
 > **Scope:** this guide covers a Fabric-only consumer (the legacy
 > RoundaLib's only supported loader) moving to Trove on Fabric.
 > Adding NeoForge / Forge axes after the migration is a separate
-> follow-up — see [`../examplemod/`](../examplemod/) for the
+> follow-up — see [`examplemod`](https://src.rnda.dev/Roundaround/mc-examplemod) for the
 > multi-loader template.
 
 ## At a glance
@@ -24,9 +24,9 @@ migration mechanics.
 | Gradle plugin | `roundalib-gradle` (Loom-backed) | `me.roundaround.allay` (no Loom; Allay owns Mojang artifacts, run configs, manifest population, library bundling) |
 | Minecraft target | 1.20.x – 26.0.x | **26.1+ only** (official Mojang mappings; no Yarn/intermediary layer) |
 | Loader support | Fabric only | Fabric, NeoForge, Forge (co-equal v1 targets) |
-| Library identity | `roundalib { library { modules.addAll(...) } }` DSL block | `library_id=me.roundaround:trove` property + `troveBundle(...)` Maven coords on the auto-registered configuration |
+| Library identity | `roundalib { library { modules.addAll(...) } }` DSL block | Ordinary Maven coords on Allay's `libBundle` configuration — no DSL block, no property |
 | Consumption | Sources-shaded *or* per-module project deps | Binary JAR only, relocated into the consumer's namespace by Allay at JAR-assembly time |
-| Module list | Enum constants (`LibModule.CONFIG`, `LibModule.GUI`, …) declared in DSL | Standard Gradle `troveBundle("me.roundaround:trove-{module}")` deps |
+| Module list | Enum constants (`LibModule.CONFIG`, `LibModule.GUI`, …) declared in DSL | Standard Gradle `libBundle("me.roundaround:trove-{module}")` deps |
 | Inter-module graph | Implicit from the enum | Resolved transitively from each module's published POM |
 | Local-only resolution | `library.local = true` flag in DSL | Standard Gradle `exclusiveContent { … mavenLocal() … }` in the consumer's `repositories { … }` |
 | Package root | `me.roundaround.roundalib.*` | `me.roundaround.trove.*` |
@@ -67,21 +67,15 @@ list as well — same pattern RoundaLib consumers used.
 ## Step 2 — Declare the library identity
 
 RoundaLib's library was implicit. Trove's library identity is
-declared via a single property in your `gradle.properties`:
+declared as ordinary Gradle dependencies — nothing goes in
+`gradle.properties`.
 
-```diff
- group_id=me.roundaround
- mod_id=mymod
- mod_version=1.6.1
- minecraft_version=26.1
- loader_version=0.18.5
- fabric_version=0.144.3
-+library_id=me.roundaround:trove
-```
-
-The presence of `library_id` is what tells Allay to create the
-`troveBundle` Gradle configuration at plugin-apply (the part before
-`Bundle` is the artifact ID `trove`, derived from `library_id`).
+Allay always registers a `libBundle` configuration. Bundling activates as
+soon as that configuration has a dependency on it, and Allay derives the
+library's identity (for relocation, lang merging and mixin rewriting) from
+the resolved artifact metadata. There is no `library_id` property and no
+`library { }` DSL block — both were retired once bundling became a plain
+dependency.
 
 ## Step 3 — Replace the `roundalib { … }` DSL block
 
@@ -98,18 +92,16 @@ Each maps to a different shape under Trove + Allay:
 -    modules.addAll(LibModule.CORE, LibModule.GUI, LibModule.CONFIG, LibModule.CONFIG_GUI, LibModule.OBSERVABLES)
 -  }
 -}
-+allay {
-+  library {
-+    version.set("1.0.0")   // pins trove-bom on troveBundle, so per-module deps stay version-less
-+    perLoader.set(true)    // resolves trove-{module} → trove-{loader}-{module} at resolution time
-+  }
-+}
-+
 +dependencies {
-+  troveBundle("me.roundaround:trove-config-gui")
-+  troveBundle("me.roundaround:trove-observables")
-+  // Don't list `core` / `gui` / `config` explicitly — they flow as
-+  // transitive deps from each top-level module's published POM.
++  // The BOM pins every module's version, so module deps stay versionless.
++  libBundle(platform("me.roundaround:trove-bom:<version>"))
++
++  // core is per-loader — spell the loader segment yourself.
++  libBundle("me.roundaround:trove-fabric-core")
++  libBundle("me.roundaround:trove-config-gui")
++  libBundle("me.roundaround:trove-observables")
++  // Don't list `gui` / `config` explicitly — they flow as transitive
++  // deps from each top-level module's published POM.
 +}
 +
 +// Replaces `library.local = true`. Pins me.roundaround:trove-* to
@@ -128,15 +120,15 @@ Notes:
 
 - **Modules become Gradle deps.** RoundaLib's `LibModule` enum is
   gone. Each Trove module is an ordinary Maven artifact
-  (`me.roundaround:trove-{module}`) declared on the `troveBundle`
+  (`me.roundaround:trove-{module}`) declared on the `libBundle`
   configuration. Only declare the *top-level* modules your code
   imports; transitive ones flow from POMs.
-- **`perLoader = true`** is the right setting for a Trove consumer
-  on any Trove-supported loader. Trove publishes
-  `trove-{loader}-{module}` artifacts per loader axis; this flag
-  rewrites the consumer-declared coord to pick the active loader's
-  variant automatically. (Set `false` only for a hypothetical
-  loader-neutral library that publishes a single axis.)
+- **Per-loader modules are spelled out.** There is no `perLoader`
+  flag any more. `core` and `gametest` publish once per loader, so
+  declare them with the loader segment (`trove-fabric-core`); every
+  other module is loader-neutral and is spelled once
+  (`trove-config-gui`). Version pinning comes from the
+  `trove-bom` platform rather than a DSL `version` property.
 - **`library.local = true` is retired.** Repository pinning is
   the consumer's responsibility, expressed in vanilla Gradle. The
   `exclusiveContent` carve-out above is what the retired flag
@@ -286,7 +278,7 @@ The short version: convert your single-project layout into a
 multi-subproject layout with `fabric/`, `neoforge/`, `forge/`, and
 a non-project `common/` source folder that each loader subproject's
 `build.gradle.kts` adds via `srcDir`. The
-[`../examplemod/`](../examplemod/) is the worked template — it
+[`examplemod`](https://src.rnda.dev/Roundaround/mc-examplemod) is the worked template — it
 exercises every Trove module on all three loaders, with the same
 umbrella `allay {}` block once and per-loader subprojects carrying
 only loader-specific config.
@@ -294,13 +286,12 @@ only loader-specific config.
 ## Reference
 
 - [`README.md`](README.md) — Trove's consumer-facing overview.
-- [`../allay/README.md`](../allay/README.md) — the Gradle plugin
+- [Allay's README](https://src.rnda.dev/Roundaround/allay) — the Gradle plugin
   that builds Trove and bundles it into consumer mods. The
-  `library_id` / `troveBundle` / `library { … }` mechanics live
-  in Allay, not Trove.
-- [`../examplemod/`](../examplemod/) — multi-loader integration
+  `libBundle` mechanics live in Allay, not Trove.
+- [`examplemod`](https://src.rnda.dev/Roundaround/mc-examplemod) — multi-loader integration
   example. Use it as a structural template if you're going
   Fabric → multi-loader as part of the migration.
-- [`../roundalib/`](../roundalib/) — the legacy predecessor, kept
+- RoundaLib — the legacy predecessor, kept
   read-only for reference. Look here if you need to compare a
   specific legacy class against its Trove counterpart.

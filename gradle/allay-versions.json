@@ -1,0 +1,11 @@
+{
+  "minecraftVersion": "26.1",
+  "fetchedAt": "2026-09-18T18:54:00Z",
+  "loaders": {
+    "fabric": "0.19.5",
+    "neoforge": "26.1.0.19-beta",
+    "forge": "62.0.9"
+  },
+  "fabricApi": "0.145.1+26.1",
+  "modMenu": "18.0.1"
+}

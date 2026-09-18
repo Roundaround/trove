@@ -15,7 +15,7 @@ pluginManagement {
     }
     plugins {
         // Overridable so CI can build against a published release without
-        // editing this file: -Pallay_version=0.1.2
+        // editing this file: -Pallay_version=0.1.3
         val allayVersion = providers.gradleProperty("allay_version")
             .getOrElse("0.1.0-SNAPSHOT")
         id("me.roundaround.allay") version allayVersion

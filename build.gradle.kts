@@ -73,11 +73,11 @@ publishing {
     // remote is only registered when both
     // credentials are present, so a credentials-free `publishToMavenLocal`
     // still works for development. CI / release runs supply real creds via
-    // -PselfHostedMavenUser=… -PselfHostedMavenPass=… and the
+    // -PreleaseMavenUser=… -PreleaseMavenPass=… and the
     // `publishBomPublicationToRoundaroundMavenRepositoryRepository` task
     // materializes.
-    val mavenUser = providers.gradleProperty("selfHostedMavenUser").orNull
-    val mavenPass = providers.gradleProperty("selfHostedMavenPass").orNull
+    val mavenUser = providers.gradleProperty("releaseMavenUser").orNull
+    val mavenPass = providers.gradleProperty("releaseMavenPass").orNull
     if (mavenUser != null && mavenPass != null) {
         repositories {
             maven {
@@ -112,7 +112,7 @@ tasks.register("publishAll") {
     // Root BOM publication. Same task-name convention; publication name is
     // "bom" (see the `publishing { publications { create<MavenPublication>("bom") }` block
     // above). The RoundaroundMaven repo + this task name both only exist
-    // when `selfHostedMavenUser` + `selfHostedMavenPass` are set (mirroring
+    // when `releaseMavenUser` + `releaseMavenPass` are set (mirroring
     // Allay's gating in CorePluginsConfigurator). publishAll is a
     // credentialed-only operation by construction — without creds, every
     // dependsOn target is absent and the task graph build fails fast.
@@ -138,7 +138,7 @@ tasks.register("publishAll") {
 //      the way through to the POM).
 //
 // Run with stub credentials so maven-publish gets applied:
-//   ./gradlew checkPomHygiene -PselfHostedMavenUser=stub -PselfHostedMavenPass=stub
+//   ./gradlew checkPomHygiene -PreleaseMavenUser=stub -PreleaseMavenPass=stub
 val pomHygieneBlacklist = listOf(
     "net.fabricmc",
     "net.neoforged",
@@ -189,8 +189,8 @@ tasks.register("checkPomHygiene") {
             if (!pomFile.exists()) {
                 throw GradleException(
                     "Expected generated POM at $pomPath (subproject $path) — has maven-publish " +
-                            "been applied? `checkPomHygiene` requires `-PselfHostedMavenUser=X " +
-                            "-PselfHostedMavenPass=Y` to trigger Allay's publication wiring."
+                            "been applied? `checkPomHygiene` requires `-PreleaseMavenUser=X " +
+                            "-PreleaseMavenPass=Y` to trigger Allay's publication wiring."
                 )
             }
             val xml = pomFile.readText()

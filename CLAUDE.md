@@ -73,7 +73,7 @@ The Gradle wrapper is `./gradlew` (Gradle 9.2.0). Project paths are flat (`:trov
 ./gradlew build                          # builds all (module, loader) pairs
 ```
 
-There is **no `publishMod` workflow** — Trove is a library, not a hosted mod, so Modrinth/CurseForge publishing is intentionally skipped. Maven publishing: when `selfHostedMavenUser` / `selfHostedMavenPass` are set, each subproject's `publishMavenPublicationToRoundaroundMavenRepository` task is configured, plus a root-level `publishAll` aggregator that also covers the `trove-bom` POM-only artifact.
+There is **no `publishMod` workflow** — Trove is a library, not a hosted mod, so Modrinth/CurseForge publishing is intentionally skipped. Maven publishing: when `releaseMavenUser` / `releaseMavenPass` are set, each subproject's `publishMavenPublicationToRoundaroundMavenRepository` task is configured, plus a root-level `publishAll` aggregator that also covers the `trove-bom` POM-only artifact.
 
 ## Hard dependency on Allay parameterization
 

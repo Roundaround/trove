@@ -19,6 +19,23 @@ plugins {
 group = (properties["group_id"] ?: "me.roundaround").toString()
 version = "${properties["mod_version"]}+${properties["minecraft_version"]}"
 
+// Allay's own api artifact lands on every subproject's compileOnly. Maven Local
+// first so a locally-published Allay wins, then the release repo for CI.
+subprojects {
+    repositories {
+        exclusiveContent {
+            forRepositories(
+                mavenLocal(),
+                maven {
+                    name = "RoundaroundMaven"
+                    url = uri("https://maven.rnda.dev/releases/")
+                }
+            )
+            filter { includeModule("me.roundaround", "allay") }
+        }
+    }
+}
+
 // BOM contract: every (loader, module) pair pinned at the current
 // release version. Consumers do `platform(me.roundaround:trove-bom:V+MC)` on
 // their `troveBundle` configuration (Allay wires this automatically from

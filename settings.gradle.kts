@@ -14,10 +14,10 @@ pluginManagement {
         gradlePluginPortal()
     }
     plugins {
-        // Overridable so CI can build against a published release without
-        // editing this file: -Pallay_version=0.1.3
+        // Defaults to the released Allay this branch is built against; override
+        // for a local snapshot with -Pallay_version=0.1.0-SNAPSHOT
         val allayVersion = providers.gradleProperty("allay_version")
-            .getOrElse("0.1.0-SNAPSHOT")
+            .getOrElse("0.1.3")
         id("me.roundaround.allay") version allayVersion
     }
 }

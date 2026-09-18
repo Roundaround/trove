@@ -5,7 +5,9 @@ import me.roundaround.trove.event.ClientLifecycle;
 import me.roundaround.trove.event.Subscription;
 import me.roundaround.trove.gametest.screenshot.ScreenshotHarness;
 import me.roundaround.trove.gametest.screenshot.ScreenshotSpec;
+import me.roundaround.trove.mixin.ChatComponentAccessor;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -367,6 +369,35 @@ public final class ClientTestContext {
     public void clickWidget(AbstractWidget widget, Set<Modifier> modifiers) {
         int bits = Modifier.bits(modifiers);
         runOnClient(mc -> pressWidget(widget, bits));
+    }
+
+    /**
+     * Every message the chat HUD has received this session, newest first — chat, system messages and
+     * command feedback alike. The player's own sent commands are not in it. Cleared when the client
+     * leaves a world.
+     */
+    public List<Component> chatMessages() {
+        return computeOnClient(mc -> ((ChatComponentAccessor) mc.gui.hud.getChat()).trove$getAllMessages().stream()
+                .map(GuiMessage::content)
+                .toList());
+    }
+
+    /** Wait for a chat message whose plain text contains {@code text}, and return it. */
+    public Component waitForChatMessage(String text) {
+        Component[] found = new Component[1];
+        try {
+            waitFor(mc -> {
+                found[0] = ((ChatComponentAccessor) mc.gui.hud.getChat()).trove$getAllMessages().stream()
+                        .map(GuiMessage::content)
+                        .filter(message -> message.getString().contains(text))
+                        .findFirst()
+                        .orElse(null);
+                return found[0] != null;
+            });
+        } catch (GameTestAssertionException e) {
+            throw new GameTestAssertionException("no chat message containing \"" + text + "\" arrived");
+        }
+        return found[0];
     }
 
     /** Assert the open screen is an instance of {@code screenClass}. */

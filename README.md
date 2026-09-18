@@ -14,7 +14,7 @@ Trove targets Fabric, NeoForge and Forge as co-equal loaders, and carries one br
 
 Equal minors carry equal feature sets, so a ⏳ cell is a loader waiting on its own upstream toolchain, never a Trove feature gap — and a loader joins a line the moment upstream ships, at the same feature level, without the line having been held back in the meantime. NeoForge did exactly that on 26.3: it is in on its first beta, while Forge is still waiting.
 
-`core` and `gametest` publish once per loader; every other module is loader-neutral. 1.6.0 adds read-only config screens and detached in-memory config stores. 1.7.0 (26.3 line) adds `ServerTestContext#forceLoadChunk` and `waitFor` for headless server tests.
+`core` and `gametest` publish once per loader; every other module is loader-neutral. 1.6.0 adds read-only config screens and detached in-memory config stores. 1.7.0 (26.3 line) adds `ServerTestContext#forceLoadChunk` and `waitFor` for headless server tests, plus chat reading for client tests.
 
 ## Modules
 

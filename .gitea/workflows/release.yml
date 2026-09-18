@@ -27,7 +27,7 @@ permissions:
   contents: read
 
 env:
-  ALLAY_ARGS: "-Pallay_version=0.1.0 -Pallay_plugin_maven_local=false"
+  ALLAY_ARGS: "-Pallay_version=0.1.2 -Pallay_plugin_maven_local=false"
 
 jobs:
   publish:
@@ -71,12 +71,12 @@ jobs:
         run: |
           ./gradlew build --warning-mode=fail $ALLAY_ARGS
           ./gradlew checkPomHygiene --warning-mode=fail $ALLAY_ARGS \
-            -PselfHostedMavenUser=stub -PselfHostedMavenPass=stub
+            -PreleaseMavenUser=stub -PreleaseMavenPass=stub
       - name: Publish to maven.rnda.dev
         run: |
           ./gradlew publishAll --warning-mode=fail $ALLAY_ARGS \
-            -PselfHostedMavenUser="$MAVEN_USER" \
-            -PselfHostedMavenPass="$MAVEN_PASS"
+            -PreleaseMavenUser="$MAVEN_USER" \
+            -PreleaseMavenPass="$MAVEN_PASS"
         env:
           MAVEN_USER: ${{ secrets.MAVEN_USER }}
           MAVEN_PASS: ${{ secrets.MAVEN_PASS }}

@@ -1,5 +1,5 @@
 // Loader-neutral config-gui module. Once `gui` collapsed to a single
-// loader-neutral JAR (trove@6a60037), config-gui's only per-loader
+// loader-neutral JAR (trove@4cd2644), config-gui's only per-loader
 // edge was gone — it now publishes as a single loader-neutral JAR
 // (me.roundaround:trove-config-gui:V+MC) too.
 //

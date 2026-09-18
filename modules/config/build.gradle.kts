@@ -7,7 +7,7 @@
 // Important: config used to api()-depend on the per-loader trove-{loader}-core
 // JAR. The actual classes it imported from core were the loader-neutral surface
 // (PathAccessor interface, Env, Trove); those moved to :trove-common
-// (trove@dd24737), so the new dep edge points at common. core's per-loader
+// (trove@0993621), so the new dep edge points at common. core's per-loader
 // bootstrap is pulled by the consumer mod via its own libBundle declaration
 // when it wants the runtime PathAccessor / Env / event implementations
 // actually installed.

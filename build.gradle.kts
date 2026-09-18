@@ -19,6 +19,9 @@ plugins {
 group = (properties["group_id"] ?: "me.roundaround").toString()
 version = "${properties["mod_version"]}+${properties["minecraft_version"]}"
 
+// Allay names the release repository, and therefore every publish task, from this.
+val releaseMavenName = providers.gradleProperty("releaseMavenName").getOrElse("ReleaseMaven")
+
 // Allay's own api artifact lands on every subproject's compileOnly. Maven Local
 // first so a locally-published Allay wins, then the release repo for CI.
 subprojects {
@@ -87,20 +90,17 @@ publishing {
         }
     }
 
-    // Repo registration mirrors Allay's subproject convention: the RoundaroundMaven
-    // remote is only registered when both
-    // credentials are present, so a credentials-free `publishToMavenLocal`
-    // still works for development. CI / release runs supply real creds via
-    // -PreleaseMavenUser=… -PreleaseMavenPass=… and the
-    // `publishBomPublicationToRoundaroundMavenRepositoryRepository` task
-    // materializes.
+    // Same release Maven Allay registers on every subproject, from the same
+    // releaseMavenName / releaseMavenUrl properties (gradle.properties) and
+    // -PreleaseMavenUser / -PreleaseMavenPass. Registered only with credentials
+    // so a credentials-free `publishToMavenLocal` still works for development.
     val mavenUser = providers.gradleProperty("releaseMavenUser").orNull
     val mavenPass = providers.gradleProperty("releaseMavenPass").orNull
     if (mavenUser != null && mavenPass != null) {
         repositories {
             maven {
-                name = "RoundaroundMaven"
-                url = uri("https://maven.rnda.dev/releases/")
+                name = releaseMavenName
+                url = uri(providers.gradleProperty("releaseMavenUrl").get())
                 credentials {
                     username = mavenUser
                     password = mavenPass
@@ -112,29 +112,18 @@ publishing {
 
 tasks.register("publishAll") {
     group = "publishing"
-    description = "Publish all 14 Trove artifacts to the Roundaround Maven repository: " +
-            "the 13 module JARs plus the trove-bom POM-only artifact."
-    // 13 module JARs = 2 per-loader modules (core, gametest) × 3 loaders (6) +
-    // 7 loader-neutral modules. dependsOn uses subprojects.map, so the task graph
-    // is always exact regardless of this comment.
-    // Per-subproject Maven publish tasks. Allay's PublishingConfigurator
-    // names them `publish{PubName}PublicationTo{RepoName}Repository` with
-    // PubName="maven" and RepoName="RoundaroundMaven" → single "Repository"
-    // suffix. (The previous double-Repository form was a pre-existing typo
-    // that left publishAll silently broken — fixed in passing here.)
+    description = "Publish every Trove module JAR plus the trove-bom POM-only artifact " +
+            "to the release Maven."
+    // Allay's PublishingConfigurator names each subproject's task
+    // `publish{PubName}PublicationTo{releaseMavenName}Repository`; the repo, and so
+    // the task, exist only when releaseMavenUrl plus both credentials are set.
+    // Without them every dependsOn target is absent and the graph fails fast.
     dependsOn(
         subprojects.map { sub ->
-            sub.path + ":publishMavenPublicationToRoundaroundMavenRepository"
+            sub.path + ":publishMavenPublicationTo${releaseMavenName}Repository"
         }
     )
-    // Root BOM publication. Same task-name convention; publication name is
-    // "bom" (see the `publishing { publications { create<MavenPublication>("bom") }` block
-    // above). The RoundaroundMaven repo + this task name both only exist
-    // when `releaseMavenUser` + `releaseMavenPass` are set (mirroring
-    // Allay's gating in CorePluginsConfigurator). publishAll is a
-    // credentialed-only operation by construction — without creds, every
-    // dependsOn target is absent and the task graph build fails fast.
-    dependsOn("publishBomPublicationToRoundaroundMavenRepository")
+    dependsOn("publishBomPublicationTo${releaseMavenName}Repository")
 }
 
 // POM contract verification.
@@ -148,8 +137,8 @@ tasks.register("publishAll") {
 // pull loader / game / sponge-mixin deps into its resolution closure.
 //
 // `checkPomHygiene` generates every Trove subproject's POM via the standard
-// `generatePomFileForMavenPublication` task (which is registered by Allay's
-// `PublishingConfigurator` when Maven credentials are set), then asserts:
+// `generatePomFileForMavenPublication` task (registered by Allay's
+// `PublishingConfigurator` once both Maven credentials are set), then asserts:
 //   1. No `<dependency>` block names a known loader / game / mixin group.
 //   2. Inter-Trove-module deps (`me.roundaround:trove-*`) DO appear at
 //      compile scope (proves the `api(project(...))` graph survived all

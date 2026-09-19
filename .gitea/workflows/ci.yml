@@ -54,7 +54,7 @@ jobs:
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.gradle/caches/modules-2
-          key: trove-deps-${{ gitea.base_ref || gitea.ref_name }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/allay-versions.json', '**/gradle.properties', '**/*.gradle.kts', 'gradle/wrapper/gradle-wrapper.properties', '.github/workflows/ci.yml') }}
+          key: trove-deps-${{ gitea.base_ref || gitea.ref_name }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/allay-versions.json', '**/gradle.properties', '**/*.gradle.kts', 'gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: trove-deps-${{ gitea.base_ref || gitea.ref_name }}-
       # Subdirectories, not the whole directory: allay/auth can hold account
       # credentials and must never reach the cache server.
@@ -66,7 +66,7 @@ jobs:
             ~/.gradle/caches/allay/game
             ~/.gradle/caches/allay/loader
             ~/.gradle/caches/allay/loader-install
-          key: trove-allay-cache-${{ gitea.base_ref || gitea.ref_name }}-${{ hashFiles('gradle/allay-versions.json', '**/gradle.properties', '**/*.gradle.kts', '.github/workflows/ci.yml') }}
+          key: trove-allay-cache-${{ gitea.base_ref || gitea.ref_name }}-${{ hashFiles('gradle/allay-versions.json', '**/gradle.properties', '**/*.gradle.kts') }}
           restore-keys: trove-allay-cache-${{ gitea.base_ref || gitea.ref_name }}-
       # Pulling the JDKs straight from the Adoptium API instead of
       # actions/setup-java, which does not resolve on the Gitea runner.

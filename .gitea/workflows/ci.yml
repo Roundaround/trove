@@ -16,9 +16,9 @@
 #
 # CACHING: restore/save against the runners' shared cache server. That server
 # does not scope entries by ref, so saves are skipped on pull requests — a PR
-# must never write what a branch later restores — and keys carry the repo and
-# branch. The toolchain key is the exception: it deliberately matches Allay's
-# (same wrapper, same JDKs) so the repos can share one entry. The Gradle build
+# must never write what a branch later restores — and keys carry the branch.
+# It does scope by repo: a toolchain key identical to Allay's misses here, so
+# each repo keeps its own copy. The Gradle build
 # cache is left out on purpose: CI runs the build rather than replaying
 # FROM-CACHE.
 name: CI

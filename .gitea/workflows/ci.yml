@@ -9,12 +9,18 @@
 #
 # No secrets.
 #
-# ACTION POLICY: actions/checkout is the only action used, pinned by commit SHA.
-# The Gitea runner's go-git cannot read some action repos' packfiles ("Unable to
-# resolve v4: unsupported object type" — hit on actions/setup-java), so
-# everything else is a plain run step. Dependency/artifact caching and report
-# uploads are worth adding back once the runner is known to resolve those
-# actions; until then CI is slower but green.
+# ACTION POLICY: actions/checkout and actions/cache only, both pinned by commit
+# SHA. The Gitea runner's go-git cannot resolve some action refs ("Unable to
+# resolve v4: unsupported object type" — hit on actions/setup-java@v4), so
+# anything else is done with plain run steps.
+#
+# CACHING: restore/save against the runners' shared cache server. That server
+# does not scope entries by ref, so saves are skipped on pull requests — a PR
+# must never write what a branch later restores — and keys carry the repo and
+# branch. The toolchain key is the exception: it deliberately matches Allay's
+# (same wrapper, same JDKs) so the repos can share one entry. The Gradle build
+# cache is left out on purpose: CI runs the build rather than replaying
+# FROM-CACHE.
 name: CI
 on:
   push:
@@ -34,10 +40,36 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      # actions/setup-java does not resolve on the Gitea runner — go-git reports
-      # "unsupported object type" reading that repo's packfile, while
-      # actions/checkout from the same cache resolves fine. Pulling the JDKs
-      # straight from the Adoptium API removes the dependency entirely.
+      - name: Restore toolchain
+        id: toolchain
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/jdks
+            ~/.gradle/wrapper/dists
+          # Bump v1 to pick up newer JDK GA builds.
+          key: toolchain-linux-x64-jdk17-25-v1-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties') }}
+      - name: Restore dependencies
+        id: deps
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: trove-deps-${{ gitea.base_ref || gitea.ref_name }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/allay-versions.json', '**/gradle.properties', '**/*.gradle.kts', 'gradle/wrapper/gradle-wrapper.properties', '.github/workflows/ci.yml') }}
+          restore-keys: trove-deps-${{ gitea.base_ref || gitea.ref_name }}-
+      # Subdirectories, not the whole directory: allay/auth can hold account
+      # credentials and must never reach the cache server.
+      - name: Restore Allay shared cache
+        id: allay
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.gradle/caches/allay/game
+            ~/.gradle/caches/allay/loader
+            ~/.gradle/caches/allay/loader-install
+          key: trove-allay-cache-${{ gitea.base_ref || gitea.ref_name }}-${{ hashFiles('gradle/allay-versions.json', '**/gradle.properties', '**/*.gradle.kts', '.github/workflows/ci.yml') }}
+          restore-keys: trove-allay-cache-${{ gitea.base_ref || gitea.ref_name }}-
+      # Pulling the JDKs straight from the Adoptium API instead of
+      # actions/setup-java, which does not resolve on the Gitea runner.
       # Gradle runs on 25 because Allay compiles consumers with options.release=25;
       # 17 is Allay's own plugin toolchain.
       - name: JDKs
@@ -46,6 +78,7 @@ jobs:
           # $HOME, not /opt: the runner image may already be root, in which case
           # sudo isn't installed.
           for v in 17 25; do
+            [ -x "$HOME/jdks/$v/bin/java" ] && continue
             mkdir -p "$HOME/jdks/$v"
             curl -fsSL "https://api.adoptium.net/v3/binary/latest/$v/ga/linux/x64/jdk/hotspot/normal/eclipse" \
               | tar -xz -C "$HOME/jdks/$v" --strip-components=1
@@ -70,3 +103,31 @@ jobs:
         if: failure()
         run: |
           find . -path '*/build/reports/tests/*' -name '*.txt' -print -exec tail -n 60 {} \; 2>/dev/null || true
+      - name: Quiesce Gradle before saving
+        if: gitea.event_name != 'pull_request'
+        run: |
+          ./gradlew --stop
+          rm -f ~/.gradle/caches/modules-2/modules-2.lock ~/.gradle/caches/modules-2/gc.properties
+      - name: Save toolchain
+        if: gitea.event_name != 'pull_request' && steps.toolchain.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/jdks
+            ~/.gradle/wrapper/dists
+          key: ${{ steps.toolchain.outputs.cache-primary-key }}
+      - name: Save dependencies
+        if: gitea.event_name != 'pull_request' && steps.deps.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: ${{ steps.deps.outputs.cache-primary-key }}
+      - name: Save Allay shared cache
+        if: gitea.event_name != 'pull_request' && steps.allay.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.gradle/caches/allay/game
+            ~/.gradle/caches/allay/loader
+            ~/.gradle/caches/allay/loader-install
+          key: ${{ steps.allay.outputs.cache-primary-key }}

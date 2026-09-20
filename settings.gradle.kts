@@ -46,7 +46,7 @@ val loaderNeutralModules = listOf("common", "observables", "network", "config", 
 // Fabric, NeoForge, and Forge are all first-class v1 loader
 // targets. The root build.gradle.kts BOM-constraint loops must stay in sync
 // with these lists.
-val loaders = listOf("fabric", "neoforge") // forge deferred: no 26.3 build upstream yet
+val loaders = listOf("fabric", "neoforge", "forge")
 
 // Project paths match the published mod_id (= archivesName) per subproject so
 // Gradle's variant-aware module identifier (group:name:version) is unique

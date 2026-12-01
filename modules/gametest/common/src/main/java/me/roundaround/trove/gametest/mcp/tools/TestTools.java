@@ -65,7 +65,7 @@ public final class TestTools {
         }
         // Toasts left from the session (tutorial hints, advancements) would end up in golden screenshots.
         env.client(mc -> {
-            mc.getToastManager().clear();
+            mc.gui.toastManager().clear();
             return null;
         });
         ClientTestContext context = DriverAccess.openClientContext(TEST_TIMEOUT_SECONDS);

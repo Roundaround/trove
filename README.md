@@ -1,6 +1,6 @@
 # Trove
 
-A shared library for Minecraft mods on **Minecraft 26.1+**, consumed as a binary JAR and folded into the consumer mod's namespace by [Allay](https://src.rnda.dev/Roundaround/allay)'s library-bundling pipeline. Trove is the successor to RoundaLib — re-architected from scratch around official Mojang mappings, loader-agnostic public APIs, and binary-only consumption.
+A shared library for Minecraft mods on **Minecraft 26.1+**, consumed as a binary JAR and folded into the consumer mod's namespace by [Allay](https://github.com/Roundaround/allay)'s library-bundling pipeline. Trove is the successor to RoundaLib — re-architected from scratch around official Mojang mappings, loader-agnostic public APIs, and binary-only consumption.
 
 ## Supported versions
 
@@ -8,28 +8,29 @@ Trove targets Fabric, NeoForge and Forge as co-equal loaders, and carries one br
 
 | Minecraft | Branch | Version | Fabric | NeoForge | Forge |
 |---|---|---|---|---|---|
-| 26.3 | `main` | 1.7.2+26.3 | ✅ | ✅ *on NeoForge 26.3 beta* | ✅ |
-| 26.2 | `26.2` | 1.6.1+26.2 | ✅ | ✅ | ✅ |
-| 26.1 | `26.1` | 1.6.1+26.1 | ✅ | ✅ | ✅ |
+| 26.3 | `main` | 1.7.3+26.3 | ✅ | ✅ *on NeoForge 26.3 beta* | ✅ |
+| 26.2 | `26.2` | 1.6.2+26.2 | ✅ | ✅ | ✅ |
+| 26.1 | `26.1` | 1.6.2+26.1 | ✅ | ✅ | ✅ |
 
-Equal minors carry equal feature sets, so a ⏳ cell is a loader waiting on its own upstream toolchain, never a Trove feature gap — and a loader joins a line the moment upstream ships, at the same feature level, without the line having been held back in the meantime. Both did exactly that on 26.3: NeoForge came in on its first beta, and Forge followed in 1.7.2 when Forge 66 shipped.
+Equal minors carry equal feature sets. A loader missing from a line is waiting on its own upstream toolchain, never on a Trove feature, and it joins the line at the same feature level as soon as upstream ships. On 26.3, NeoForge came in on its first beta and Forge followed in 1.7.2 when Forge 66 shipped.
 
-`core` and `gametest` publish once per loader; every other module is loader-neutral. 1.6.0 adds read-only config screens and detached in-memory config stores. 1.7.0 (26.3 line) adds `ServerTestContext#forceLoadChunk` and `waitFor` for headless server tests, plus chat reading for client tests. 1.6.1 and 1.7.1 are build-only patches: the first releases published to the Roundaround Maven, built against the released Allay 0.1.3. 1.7.2 (26.3 line) adds the Forge artifacts; Fabric and NeoForge are unchanged.
+What each release changed is in [`changelogs/`](changelogs/), one file per version. Moving a mod to a newer Minecraft line is covered in [`updating/`](updating/).
 
 ## Modules
 
 | Module | Purpose | Inter-module deps |
 |---|---|---|
-| `core` | Cross-cutting utilities + adapters: `PathAccessor`, `LoggerOutputStream`, `Env` (replaces `EnvType`/`Dist`), `ClientLifecycle`, `ScreenInput` | — |
+| `common` | The loader-neutral API every other module builds on: `Env` (replaces `EnvType`/`Dist`), `PathAccessor`, lifecycle and screen events (`ClientLifecycle`, `ServerLifecycle`, `ScreenInput`, …), key bindings, networking registration, built-in resource packs, `LoggerOutputStream`, `Color` | — |
+| `core` | The per-loader runtime behind `common`: the loader entrypoint, the `PathAccessor` implementation, and the event, networking, key-binding and resource-pack bridges | `common` |
 | `observables` | Reactive `Observable<T>` / `Subject<T>` / `Computed<T>` primitives | — |
-| `config` | Typed `ConfigOption<T>` model, file-backed stores (game- + world-scoped), JSON/JSONC/Properties/YAML/TOML serializers, pending/saved listeners, `Panic` handling | `core`, `observables` |
-| `gui` | Layout primitives (`LinearLayoutWidget`, `ThreeSectionLayoutWidget`, `GridWidget`, …), widgets (incl. `ColorPickerWidget`), icon sprites, `BaseScreen` scaffolding | — |
-| `config-gui` | Editor screens + controls (`ConfigScreen`, `IntSliderControl`, `EnumCycleControl`, `ColorControl`, …) for `ModConfig` instances | `config`, `gui`, `observables` |
-| `gametest` | Per-loader self-starting test mod driving `@ClientGameTest` / `@ServerGameTest` runs: `ClientTestContext` (screen/world driving, golden-screenshot assertions via `assertScreenshot`), `TestWorldBuilder`, JUnit-XML reporting | `common` (compileOnly) |
+| `config` | Typed `ConfigOption<T>` model, file-backed stores (game- + world-scoped), JSON/JSONC/Properties/YAML/TOML serializers, pending/saved listeners, `Panic` handling | `common`, `observables` |
+| `gui` | Layout primitives (`LinearLayoutWidget`, `ThreeSectionLayoutWidget`, `GridWidget`, …), widgets (incl. `ColorPickerWidget`), icon sprites, `BaseScreen` scaffolding | `common` |
+| `config-gui` | Editor screens + controls (`ConfigScreen`, `IntSliderControl`, `EnumCycleControl`, `ColorControl`, …) for `ModConfig` instances | `common`, `config`, `gui`, `observables` |
 | `network` | Packet codec utilities (`TrovePacketCodecs`), request/response correlation (`RequestTracker`) | — |
 | `datagen` | Loader-neutral, Fabric-style data-generation helpers — model / tag / recipe / language / loot provider bases plus the `AllayDataGenerator` / `Pack` entry contract; driven by Allay's `runData` task (see [Data generation](#data-generation)) | — |
+| `gametest` | Per-loader self-starting test mod driving `@ClientGameTest` / `@ServerGameTest` runs: `ClientTestContext` (screen/world driving, golden-screenshot assertions via `assertScreenshot`), `TestWorldBuilder`, JUnit-XML reporting. Goes on `gametestImplementation`, not `libBundle` | `common`, `config`, `config-gui` (compile-only) |
 
-`core` publishes once per loader (`me.roundaround:trove-{fabric,neoforge,forge}-core`); every other module is loader-neutral and publishes a single JAR (`me.roundaround:trove-{module}`). A POM-only `me.roundaround:trove-bom` pins the matching versions.
+`core` and `gametest` publish once per loader (`me.roundaround:trove-{fabric,neoforge,forge}-{core,gametest}`); every other module is loader-neutral and publishes a single JAR (`me.roundaround:trove-{module}`). A POM-only `me.roundaround:trove-bom` pins the matching versions.
 
 ## Architectural commitments
 
@@ -69,7 +70,7 @@ dependencies {
   libBundle("me.roundaround:trove-fabric-core")
   libBundle("me.roundaround:trove-config-gui")
   libBundle("me.roundaround:trove-network")
-  // Transitive closure (config → core/observables, config-gui → config/gui/observables)
+  // Transitive closure (config → common/observables, config-gui → config/gui/observables)
   // flows from each module's published POM — no manual graph declaration needed.
 }
 ```
@@ -86,11 +87,11 @@ Allay then, at the consumer's build:
 
 End result: two consumer mods bundling different Trove versions never collide in a shared JVM, and the mod loader sees only the consumer's manifest — Trove is invisible.
 
-The integration showcase at [`examplemod`](https://src.rnda.dev/Roundaround/mc-examplemod) exercises every Trove module on all three loaders.
+The integration showcase at [`examplemod`](https://github.com/Roundaround/examplemod) exercises every Trove module on all three loaders.
 
 ## Data generation
 
-`trove-datagen` is a loader-neutral, Fabric-style data-generation helper API. It runs under Allay's `runData` task — a vanilla `net.minecraft.data` launcher with **no loader on the classpath** — and is discovered through Allay's `@DataGen` annotation. Generated assets land in the consumer's committed `src/main/generated` and are folded into the mod resources, so they ship in the JAR for all three loaders without re-running datagen. See [Allay's README — Data generation](https://src.rnda.dev/Roundaround/allay#data-generation) for the build-side wiring (`runData`, the `datagen { }` DSL, `@DataGen` discovery); this section covers the provider API.
+`trove-datagen` is a loader-neutral, Fabric-style data-generation helper API. It runs under Allay's `runData` task — a vanilla `net.minecraft.data` launcher with **no loader on the classpath** — and is discovered through Allay's `@DataGen` annotation. Generated assets land in the consumer's committed `src/main/generated` and are folded into the mod resources, so they ship in the JAR for all three loaders without re-running datagen. See [Allay's README — Data generation](https://github.com/Roundaround/allay#data-generation) for the build-side wiring (`runData`, the `datagen { }` DSL, `@DataGen` discovery); this section covers the provider API.
 
 ### Entry contract
 
@@ -149,7 +150,7 @@ public final class MyLang extends AllayLanguageProvider {
 }
 ```
 
-An item-model provider loops over content (the kind of generation a mod like `axolotl-buckets` does by hand today):
+An item-model provider loops over content:
 
 ```java
 public final class MyModels extends AllayModelProvider {
@@ -180,37 +181,40 @@ dependencies {
 
 ## Per-loader notes
 
-- **Fabric** — the historical home loader (RoundaLib was Fabric-only). Every module's Fabric-side glue is the reference shape: class tweakers, screen-input mixins, `fabric.mod.json` entrypoints under `modules/{module}/fabric/`.
-- **NeoForge** — every module ships its NeoForge axis. Loader-side glue uses `IEventBus` lifecycle hooks and the `@Mod` entrypoint. Mixin runtime is the same SpongePowered Mixin as Fabric, so common-source-set accessor mixins (e.g. `GuiGraphicsExtractorAccessor` in `gui`) work on NeoForge unchanged.
-- **Forge** — Forge 26.1+'s event bus has converged toward NeoForge's, so the Forge-side glue is structurally a near-mirror of the NeoForge subprojects (same `@Mod` constructor shape, same `IEventBus` hooks). Co-equal with Fabric + NeoForge as a v1 target. (It was briefly deferred on the 26.2 line until an upstream Forge 26.2 build shipped; restored in 1.4.0+26.2.)
+- **Fabric** — the historical home loader (RoundaLib was Fabric-only). Its glue under `modules/{core,gametest}/fabric/` is the reference shape: entrypoints, screen-input mixins, `fabric.mod.json`.
+- **NeoForge** — loader-side glue uses `IEventBus` lifecycle hooks and the `@Mod` entrypoint. Mixin runtime is the same SpongePowered Mixin as Fabric, so the accessor mixins in the loader-neutral modules work on NeoForge unchanged.
+- **Forge** — Forge 26.1+'s event bus has converged toward NeoForge's, so the Forge glue is a near-mirror of the NeoForge subprojects (same `@Mod` constructor shape, same `IEventBus` hooks).
 
-The `observables` and `network` modules are pure Java + pure Mojang and compile to bytecode-identical content across all three loaders — they exist per-loader only to satisfy Trove's single-loader-per-build invariant.
+Only `core` and `gametest` carry loader-specific code. Every other module is pure Java + Mojang and publishes one JAR that all three loaders share.
 
 ## Layout
 
 ```
 trove/
-  settings.gradle.kts   # declares 18 (module, loader) subprojects flat: :trove-{loader}-{module}
-  build.gradle.kts      # POM-only `trove-bom` aggregating every (module, loader) coord
+  settings.gradle.kts   # declares every subproject flat: :trove-{loader}-{module} and :trove-{module}
+  build.gradle.kts      # POM-only `trove-bom` pinning every published coordinate
   gradle.properties     # shared identity: group_id, mod_version, minecraft_version
   modules/
-    {core, observables, config, config-gui, gui, network}/
-      common/           # NOT a subproject; src-merged into each loader subproject via srcDir
-      fabric/           # one of the 18 subprojects, mod_id=trove-fabric-{module}, applies Allay
-      neoforge/         # mod_id=trove-neoforge-{module}
-      forge/            # mod_id=trove-forge-{module}
+    {core, gametest}/   # per-loader modules
+      common/           # gametest only: NOT a subproject; src-merged into each loader subproject
+      fabric/           # subproject :trove-fabric-{module}, applies Allay
+      neoforge/         # :trove-neoforge-{module}
+      forge/            # :trove-forge-{module}
+    {common, observables, network, config, gui, config-gui, datagen}/
+                        # loader-neutral modules, one subproject each: :trove-{module}
 ```
 
-The flat project-path convention (`:trove-fabric-config` rather than `:modules:config:fabric`) is intentional — it keeps Gradle's variant-aware module identifier unique across the eighteen siblings. See [`settings.gradle.kts`](settings.gradle.kts) for the rationale.
+The flat project-path convention (`:trove-fabric-core` rather than `:modules:core:fabric`) is intentional — it keeps Gradle's variant-aware module identifier unique across siblings. See [`settings.gradle.kts`](settings.gradle.kts) for the rationale.
 
 ## Build
 
 ```sh
-./gradlew :trove-fabric-config:build       # one (module, loader) pair
-./gradlew build                            # all 18 + BOM
+./gradlew :trove-fabric-core:build         # one (module, loader) pair
+./gradlew :trove-config:build              # one loader-neutral module
+./gradlew build                            # everything + BOM
 ```
 
-Java 25 toolchain, Gradle 9.x, configuration-cache enabled. Trove is built *by Allay*, so the plugin must be on the build classpath. This repo points at Maven Local by default (`allay_plugin_maven_local=true` in `gradle.properties`); flip to `false` to pull from the released Roundaround Maven repo.
+Java 25 toolchain, Gradle 9.x, configuration-cache enabled. Trove is built *by Allay*, resolved from the Roundaround Maven repo (`allay_plugin_maven_local=false` in `gradle.properties`); pass `-Pallay_plugin_maven_local=true` to build against an Allay you published to Maven Local.
 
 There is no `publishMod` workflow at the Trove level — Trove is a library, not a hosted mod, so Modrinth / CurseForge publishing is intentionally skipped.
 
@@ -218,6 +222,6 @@ There is no `publishMod` workflow at the Trove level — Trove is a library, not
 
 - [`MIGRATION.md`](MIGRATION.md) — step-by-step guide for consumer mods upgrading from legacy RoundaLib to Trove (Gradle plugin swap, `libBundle` dependencies, package rename, replaced events).
 - [`CLAUDE.md`](CLAUDE.md) — repo-local agent guidance.
-- [Allay's README](https://src.rnda.dev/Roundaround/allay) — the Gradle plugin that builds Trove and bundles it into consumer mods.
-- [`examplemod`](https://src.rnda.dev/Roundaround/mc-examplemod) — multi-loader integration example exercising every Trove module across all three loaders.
-- RoundaLib — Trove's legacy predecessor (Fabric-only, read-only reference).
+- [Allay's README](https://github.com/Roundaround/allay) — the Gradle plugin that builds Trove and bundles it into consumer mods.
+- [`examplemod`](https://github.com/Roundaround/examplemod) — multi-loader integration example exercising every Trove module across all three loaders.
+- [RoundaLib](https://github.com/Roundaround/mc-fabric-roundalib) — Trove's legacy predecessor (Fabric-only).

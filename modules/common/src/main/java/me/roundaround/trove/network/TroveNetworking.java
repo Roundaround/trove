@@ -50,9 +50,7 @@ public final class TroveNetworking {
 
         void sendToClient(ServerPlayer player, CustomPacketPayload payload);
 
-        default boolean canSend(ServerPlayer player, CustomPacketPayload.Type<?> type) {
-            return true;
-        }
+        boolean canSend(ServerPlayer player, CustomPacketPayload.Type<?> type);
 
         default <T extends CustomPacketPayload> void onRegisterC2S(C2SRegistration<T> registration) {
         }

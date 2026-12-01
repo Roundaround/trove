@@ -4,7 +4,8 @@
   "package": "me.roundaround.trove.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "ResourcePackProfileMixin"
+    "ResourcePackProfileMixin",
+    "ServerCommonPacketListenerImplAccessor"
   ],
   "client": [
     "KeyMappingAccessor"

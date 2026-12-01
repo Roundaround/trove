@@ -1,6 +1,8 @@
 package me.roundaround.trove.neoforge.network;
 
+import me.roundaround.trove.mixin.ServerCommonPacketListenerImplAccessor;
 import me.roundaround.trove.network.TroveNetworking;
+import net.minecraft.network.ConnectionProtocol;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -10,6 +12,7 @@ import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadHandler;
+import net.neoforged.neoforge.network.registration.NetworkRegistry;
 
 public final class NeoForgeNetworkingBridge implements TroveNetworking.Bridge {
     private String modId;
@@ -30,6 +33,14 @@ public final class NeoForgeNetworkingBridge implements TroveNetworking.Bridge {
     @Override
     public void sendToClient(ServerPlayer player, CustomPacketPayload payload) {
         PacketDistributor.sendToPlayer(player, payload);
+    }
+
+    @Override
+    public boolean canSend(ServerPlayer player, CustomPacketPayload.Type<?> type) {
+        return NetworkRegistry.hasChannel(
+                ((ServerCommonPacketListenerImplAccessor) player.connection).trove$getConnection(),
+                ConnectionProtocol.PLAY,
+                type.id());
     }
 
     private void onRegisterPayloads(RegisterPayloadHandlersEvent event) {

@@ -281,7 +281,7 @@ public final class ObserveTools {
                 AbstractWidget widget = widgets.get(i);
                 JsonObject w = new JsonObject();
                 w.addProperty("index", i);
-                w.addProperty("type", widget.getClass().getSimpleName());
+                w.addProperty("type", Describe.typeName(widget.getClass()));
                 Describe.label(w, widget.getMessage());
                 w.add("bounds", Json.ints(widget.getX(), widget.getY(), widget.getWidth(), widget.getHeight()));
                 w.addProperty("active", widget.isActive());

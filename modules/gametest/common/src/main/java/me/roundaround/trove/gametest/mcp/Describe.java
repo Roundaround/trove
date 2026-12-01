@@ -48,6 +48,15 @@ public final class Describe {
         return out;
     }
 
+    /** A readable class name: {@code Button.Plain} for nested classes, the superclass for anonymous ones. */
+    public static String typeName(Class<?> type) {
+        if (type.isAnonymousClass()) {
+            return typeName(type.getSuperclass());
+        }
+        Class<?> enclosing = type.getEnclosingClass();
+        return enclosing == null ? type.getSimpleName() : typeName(enclosing) + "." + type.getSimpleName();
+    }
+
     public static String blockState(BlockState state) {
         return BlockStateParser.serialize(state);
     }

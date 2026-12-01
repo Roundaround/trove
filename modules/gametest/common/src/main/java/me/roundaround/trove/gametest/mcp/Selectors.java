@@ -163,7 +163,8 @@ public final class Selectors {
 
     private static boolean classMatches(Class<?> type, String name) {
         for (Class<?> current = type; current != null && current != Object.class; current = current.getSuperclass()) {
-            if (current.getSimpleName().equals(name) || current.getName().equals(name)) {
+            if (current.getSimpleName().equals(name) || current.getName().equals(name)
+                    || Describe.typeName(current).equals(name)) {
                 return true;
             }
         }

@@ -99,7 +99,7 @@ public final class ScreenTools {
         Set<Modifier> modifiers = modifiers(args);
         Object[] found = env.client(mc -> {
             AbstractWidget widget = Selectors.widget(mc.gui.screen(), args.raw());
-            return new Object[] {widget, widget.getMessage().getString(), widget.getClass().getSimpleName(),
+            return new Object[] {widget, widget.getMessage().getString(), Describe.typeName(widget.getClass()),
                     widget.getX() + widget.getWidth() / 2.0, widget.getY() + widget.getHeight() / 2.0};
         });
         AbstractWidget widget = (AbstractWidget) found[0];

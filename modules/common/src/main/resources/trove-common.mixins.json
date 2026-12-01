@@ -9,7 +9,10 @@
   ],
   "client": [
     "ChatComponentAccessor",
-    "KeyMappingAccessor"
+    "ClientTextTooltipAccessor",
+    "GuiGraphicsExtractorMixin",
+    "KeyMappingAccessor",
+    "MouseHandlerAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

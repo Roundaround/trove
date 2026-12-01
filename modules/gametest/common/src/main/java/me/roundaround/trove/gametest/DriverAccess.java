@@ -35,6 +35,12 @@ public final class DriverAccess {
         return context.screenshotHarness();
     }
 
+    /** Run compiled client tests in the live session; see {@code ClientTestRunner#runInSession}. */
+    public static java.util.List<TestOutcome> runClientTests(
+            ClientTestContext context, java.util.List<String> tests, boolean stopOnFailure) {
+        return ClientTestRunner.runInSession(context, tests, stopOnFailure);
+    }
+
     /** Drain the restores registered through {@link ClientTestContext#onCleanup}. */
     public static void runCleanups(ClientTestContext context) {
         context.runCleanups();

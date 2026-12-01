@@ -88,17 +88,7 @@ public final class ScreenshotHarness {
       restore[1] = window.getScreenHeight();
       restore[2] = mc.options.guiScale().get();
       restore[3] = mc.options.showAutosaveIndicator().get() ? 1 : 0;
-      // SDL silently drops SDL_SetWindowSize on a maximized/fullscreen window.
-      long handle = window.handle();
-      if ((SDLVideo.SDL_GetWindowFlags(handle) & (SDLVideo.SDL_WINDOW_FULLSCREEN | SDLVideo.SDL_WINDOW_MAXIMIZED)) != 0) {
-        SDLVideo.SDL_RestoreWindow(handle);
-        SDLVideo.SDL_SyncWindow(handle);
-      }
-      window.setWindowed(this.windowWidth, this.windowHeight);
-      // setWindowed's size+position request gets reverted by some compositors
-      // (COSMIC over XWayland); a bare size request afterwards sticks.
-      SDLVideo.SDL_SetWindowSize(handle, this.windowWidth, this.windowHeight);
-      SDLVideo.SDL_SyncWindow(handle);
+      resizeWindow(mc, this.windowWidth, this.windowHeight);
       mc.options.guiScale().set(this.guiScale);
       // The autosave toast fades in/out on the world-save cadence — a measured
       // run-to-run flake in the capture corner.
@@ -136,6 +126,51 @@ public final class ScreenshotHarness {
     }
 
     this.stabilized = true;
+  }
+
+  /**
+   * The golden {@code assertScreenshot(name)} would compare against inside {@code testClass}, or null when
+   * none exists. Needs the golden directories a game-test or MCP-armed run is given.
+   */
+  public ImageDiff.Cropped readGolden(String testClass, String name, boolean perLoader) {
+    if (!this.store.isConfigured()) {
+      throw new GameTestAssertionException("no golden directories configured (-Dtrove.gametest.goldenDirs is unset;"
+          + " enable allay { gametest { screenshots { } } })");
+    }
+    ScreenshotSpec spec = ScreenshotSpec.named(name);
+    if (perLoader) {
+      spec.perLoader();
+    }
+    Path golden = this.store.find(testClass, this.store.fileName(spec));
+    if (golden == null) {
+      return null;
+    }
+    Frame frame = readPng(golden);
+    return new ImageDiff.Cropped(frame.pixels, frame.width, frame.height);
+  }
+
+  public int defaultChannelTolerance() {
+    return this.defaultChannelTolerance;
+  }
+
+  public double defaultMaxDiffPercent() {
+    return this.defaultMaxDiffPercent;
+  }
+
+  /** Make the window windowed at {@code width} × {@code height} screen pixels. Render thread only. */
+  public static void resizeWindow(Minecraft mc, int width, int height) {
+    Window window = mc.getWindow();
+    // SDL silently drops SDL_SetWindowSize on a maximized/fullscreen window.
+    long handle = window.handle();
+    if ((SDLVideo.SDL_GetWindowFlags(handle) & (SDLVideo.SDL_WINDOW_FULLSCREEN | SDLVideo.SDL_WINDOW_MAXIMIZED)) != 0) {
+      SDLVideo.SDL_RestoreWindow(handle);
+      SDLVideo.SDL_SyncWindow(handle);
+    }
+    window.setWindowed(width, height);
+    // setWindowed's size+position request gets reverted by some compositors
+    // (COSMIC over XWayland); a bare size request afterwards sticks.
+    SDLVideo.SDL_SetWindowSize(handle, width, height);
+    SDLVideo.SDL_SyncWindow(handle);
   }
 
   private static String describeWindow(Window window) {

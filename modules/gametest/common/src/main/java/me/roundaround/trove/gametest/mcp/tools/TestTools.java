@@ -29,7 +29,9 @@ public final class TestTools {
                 .description("Run the mod's compiled client game tests in this session and report each result; "
                         + "with no tests or filter, runs them all. Leaves any world first. stop_on_failure stops "
                         + "at the first failure and leaves its world open so the other tools can look at it. "
-                        + "Code changes still need a relaunch; this reruns what was compiled.")
+                        + "Code changes still need a relaunch; this reruns what was compiled. The session is not a fresh "
+                        + "launch: options and state the agent changed carry over, so a golden screenshot can "
+                        + "differ from a clean runClientGameTests.")
                 .destructive()
                 .budgetSeconds(1800)
                 .schema(Schema.object()
@@ -61,6 +63,11 @@ public final class TestTools {
         if (env.client(mc -> mc.level != null || mc.getConnection() != null)) {
             env.context().returnToTitle();
         }
+        // Toasts left from the session (tutorial hints, advancements) would end up in golden screenshots.
+        env.client(mc -> {
+            mc.getToastManager().clear();
+            return null;
+        });
         ClientTestContext context = DriverAccess.openClientContext(TEST_TIMEOUT_SECONDS);
         List<TestOutcome> outcomes;
         try {

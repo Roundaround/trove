@@ -71,7 +71,7 @@ class McpEndpointTest {
                 McpEndpointTest.this.notifications.add(method);
             }
         }, mcpToken);
-        this.server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        this.server = HttpServer.create(new InetSocketAddress(InetAddress.getByAddress(new byte[] {127, 0, 0, 1}), 0), 0);
         this.server.createContext("/", endpoint);
         this.server.start();
         int port = this.server.getAddress().getPort();
@@ -184,7 +184,7 @@ class McpEndpointTest {
 
     @Test
     void rejectsForeignHostHeader() throws Exception {
-        try (Socket socket = new Socket(InetAddress.getLoopbackAddress(), this.uri.getPort())) {
+        try (Socket socket = new Socket("127.0.0.1", this.uri.getPort())) {
             String body = request("ping", "{}");
             String raw = "POST /mcp HTTP/1.1\r\nHost: attacker.example:" + this.uri.getPort() + "\r\n"
                     + "Authorization: Bearer " + this.token + "\r\nContent-Type: application/json\r\n"

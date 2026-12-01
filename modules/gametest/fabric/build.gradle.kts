@@ -40,6 +40,8 @@ dependencies {
     // classes under test carry no loader or Minecraft imports.
     testImplementation(platform("org.junit:junit-bom:5.11.3"))
     testImplementation("org.junit.jupiter:junit-jupiter")
+    // The MCP endpoint tests need Gson, which the game provides at runtime; same version as MC 26.3 ships.
+    testImplementation("com.google.code.gson:gson:2.14.0")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 

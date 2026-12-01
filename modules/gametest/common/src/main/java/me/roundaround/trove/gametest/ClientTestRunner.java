@@ -49,7 +49,7 @@ final class ClientTestRunner {
 
         // Let the client settle onto the title screen before driving anything.
         try {
-            context.waitFor(mc -> mc.gui.screen() != null || mc.level != null, 20 * 60);
+            context.waitFor(ClientTestRunner::isPastStartup, 20 * 60);
         } catch (RuntimeException e) {
             System.err.println("[trove-gametest] client never reached a screen: " + e);
         }
@@ -142,6 +142,17 @@ final class ClientTestRunner {
             }
         }
         return outcomes;
+    }
+
+    /**
+     * The game is past its startup screens: 26.3 reports the client started while "Loading Minecraft" (a
+     * GenericMessageScreen) is still up, then swaps in the title screen ~20 ticks later, closing whatever a
+     * test opened in between.
+     */
+    static boolean isPastStartup(Minecraft mc) {
+        return mc.level != null || (mc.gui.screen() != null
+                && !(mc.gui.screen() instanceof net.minecraft.client.gui.screens.GenericMessageScreen)
+                && mc.gui.overlay() == null);
     }
 
     private static ClientTest instantiate(String fqn) throws ReflectiveOperationException {

@@ -71,6 +71,7 @@ public final class McpBridge {
     private final Map<String, Future<ToolResult>> inFlight = new ConcurrentHashMap<>();
     private final EventLog events = new EventLog();
     private ToolEnv env;
+    private volatile boolean clientStarted;
     private volatile boolean ready;
     private volatile boolean paused;
     private KeyMapping pauseKey;
@@ -182,6 +183,9 @@ public final class McpBridge {
                 "key.trovegametest.mcp_pause", InputConstants.Type.KEYBOARD, InputConstants.KEY_PAUSE,
                 KeyMapping.Category.MISC));
         ClientLifecycle.onTick(() -> {
+            if (this.clientStarted && !this.ready && DriverAccess.isPastStartup(Minecraft.getInstance())) {
+                this.ready = true;
+            }
             if (this.pauseKey.consumeClick()) {
                 this.paused = !this.paused;
                 Minecraft mc = Minecraft.getInstance();
@@ -200,7 +204,7 @@ public final class McpBridge {
         mc.options.pauseOnLostFocus = false;
         mc.options.inactivityFpsLimit().set(InactivityFpsLimit.MINIMIZED);
         this.events.onClientStarted(mc);
-        this.ready = true;
+        this.clientStarted = true;
     }
 
     private void writeEndpointFile(int port) throws IOException {

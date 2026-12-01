@@ -41,6 +41,11 @@ public final class DriverAccess {
         return ClientTestRunner.runInSession(context, tests, stopOnFailure);
     }
 
+    /** Whether the client is past its startup screens and ready to be driven. */
+    public static boolean isPastStartup(net.minecraft.client.Minecraft mc) {
+        return ClientTestRunner.isPastStartup(mc);
+    }
+
     /** Drain the restores registered through {@link ClientTestContext#onCleanup}. */
     public static void runCleanups(ClientTestContext context) {
         context.runCleanups();

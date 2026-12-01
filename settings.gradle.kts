@@ -17,7 +17,7 @@ pluginManagement {
         // Defaults to the released Allay this branch is built against; override
         // for a local snapshot with -Pallay_version=0.1.0-SNAPSHOT
         val allayVersion = providers.gradleProperty("allay_version")
-            .getOrElse("0.1.5")
+            .getOrElse("0.1.7")
         id("me.roundaround.allay") version allayVersion
     }
 }

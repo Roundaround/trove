@@ -8,6 +8,7 @@
     "ServerCommonPacketListenerImplAccessor"
   ],
   "client": [
+    "ChatComponentAccessor",
     "KeyMappingAccessor"
   ],
   "injectors": {

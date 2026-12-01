@@ -10,6 +10,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.stats.Stat;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 
@@ -20,6 +21,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 /**
  * The driver a {@link ServerTest} receives — the headless dedicated-server mirror
@@ -29,7 +31,8 @@ import java.util.function.Function;
  * reads as synchronous code while really driving the live tick loop.
  *
  * <p>Phase 1 surface: server-thread access ({@link #runOnServer} /
- * {@link #computeOnServer}), tick waits, command execution, and the client-class
+ * {@link #computeOnServer}), tick and condition waits, chunk force-loading
+ * ({@link #forceLoadChunk}), command execution, and the client-class
  * leak assertions ({@link #assertNoClientClassesLoaded}) the smoke test needs.
  * The full behaviour driver (mock players, level mutation, inventory/stat
  * helpers) lands with the {@code @ServerGameTest} behaviour suite (TR-025).
@@ -99,6 +102,47 @@ public final class ServerTestContext {
                         "waitTicks(" + ticks + ") timed out after " + timeoutSeconds + "s");
             }
             sleep(5);
+        }
+    }
+
+    /** Poll {@code predicate} once per server tick until it is true or the default timeout elapses. Returns ticks waited. */
+    public int waitFor(Predicate<MinecraftServer> predicate) {
+        return waitFor(predicate, Math.max(20, timeoutSeconds * 20));
+    }
+
+    /** Poll {@code predicate} once per server tick until true or {@code timeout} ticks elapse. */
+    public int waitFor(Predicate<MinecraftServer> predicate, int timeout) {
+        int waited = 0;
+        while (true) {
+            if (computeOnServer(predicate::test)) {
+                return waited;
+            }
+            if (waited >= timeout) {
+                throw new GameTestAssertionException("waitFor condition not met within " + timeout + " ticks");
+            }
+            waitTick();
+            waited++;
+        }
+    }
+
+    /**
+     * Force-load the overworld chunk containing {@code pos} until teardown, and block until it is
+     * entity-ticking. A player-less dedicated server keeps nothing loaded, so mobs spawned for a
+     * test would otherwise never tick and entity queries would not see them.
+     *
+     * <p>Only that one chunk reaches entity-ticking; its neighbours load at a lower level. Keep
+     * everything that must tick inside it.
+     */
+    public void forceLoadChunk(BlockPos pos) {
+        ChunkPos chunk = ChunkPos.containing(pos);
+        boolean newlyForced = computeOnServer(server -> server.overworld().setChunkForced(chunk.x(), chunk.z(), true));
+        if (newlyForced) {
+            onCleanup(() -> runOnServer(server -> server.overworld().setChunkForced(chunk.x(), chunk.z(), false)));
+        }
+        try {
+            waitFor(server -> server.overworld().isPositionEntityTicking(pos));
+        } catch (GameTestAssertionException e) {
+            throw new GameTestAssertionException("forceLoadChunk: chunk " + chunk + " never became entity-ticking");
         }
     }
 

@@ -48,6 +48,7 @@ public abstract class ModConfigImpl implements ModConfig {
     this.modId = modId;
     this.configId = configId;
     this.configVersion = configVersion;
+    ModConfigRegistry.register(this);
   }
 
   public final void init() {

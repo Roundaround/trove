@@ -33,7 +33,7 @@ permissions:
 
 env:
   # The published Allay this repo builds against.
-  ALLAY_VERSION: "0.1.7"
+  ALLAY_VERSION: "0.1.9"
 
 jobs:
   build:

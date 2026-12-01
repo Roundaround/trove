@@ -10,6 +10,8 @@ plugins {
     // `dependencies.constraints { … }` block. No JAR is produced.
     `java-platform`
     `maven-publish`
+    // On the root classpath only so the subprojects block below can type the allay extension.
+    id("me.roundaround.allay") apply false
 }
 
 // Root coordinates. The BOM publication below overrides artifactId to
@@ -39,13 +41,28 @@ subprojects {
     }
 }
 
+// Every module POM gets the same license / developer / scm / issue-tracker
+// metadata. Allay fills the POM from these allay { } fields.
+val troveRepository = "https://github.com/Roundaround/trove"
+subprojects {
+    plugins.withId("me.roundaround.allay") {
+        extensions.configure<me.roundaround.allay.dsl.AllayExtension> {
+            displayName.set(project.name)
+            description.set("Part of Trove, a shared library for Minecraft 26.1+ mods.")
+            license.set("Apache-2.0")
+            authors.set(listOf("Roundaround"))
+            repository.set(troveRepository)
+            issues.set("$troveRepository/issues")
+        }
+    }
+}
+
 // BOM contract: every (loader, module) pair pinned at the current
 // release version. Consumers do `platform(me.roundaround:trove-bom:V+MC)` on
-// their `troveBundle` configuration (Allay wires this automatically from
-// `library.version`), then declare per-module deps
+// their `libBundle` configuration, then declare per-module deps
 // without versions:
-//   "troveBundle"("me.roundaround:trove-config-gui")
-//   "troveBundle"("me.roundaround:trove-network")
+//   "libBundle"("me.roundaround:trove-config-gui")
+//   "libBundle"("me.roundaround:trove-network")
 // The BOM resolves each to the matching `{version}+{minecraft_version}`.
 //
 // The BOM constrains a mix of per-loader coords
@@ -86,6 +103,15 @@ publishing {
         create<MavenPublication>("bom") {
             artifactId = "trove-bom"
             from(components["javaPlatform"])
+            pom {
+                name.set("trove-bom")
+                description.set("Pins every Trove module to one release.")
+                url.set(troveRepository)
+                licenses { license { name.set("Apache-2.0") } }
+                developers { developer { name.set("Roundaround") } }
+                scm { url.set(troveRepository) }
+                issueManagement { url.set("$troveRepository/issues") }
+            }
         }
     }
 

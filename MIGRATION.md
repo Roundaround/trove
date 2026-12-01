@@ -14,7 +14,7 @@ migration mechanics.
 > **Scope:** this guide covers a Fabric-only consumer (the legacy
 > RoundaLib's only supported loader) moving to Trove on Fabric.
 > Adding NeoForge / Forge axes after the migration is a separate
-> follow-up — see [`examplemod`](https://github.com/Roundaround/examplemod) for the
+> follow-up — see [`examplemod`](https://github.com/Roundaround/mc-examplemod) for the
 > multi-loader template.
 
 ## At a glance
@@ -278,7 +278,7 @@ The short version: convert your single-project layout into a
 multi-subproject layout with `fabric/`, `neoforge/`, `forge/`, and
 a non-project `common/` source folder that each loader subproject's
 `build.gradle.kts` adds via `srcDir`. The
-[`examplemod`](https://github.com/Roundaround/examplemod) is the worked template — it
+[`examplemod`](https://github.com/Roundaround/mc-examplemod) is the worked template — it
 exercises every Trove module on all three loaders, with the same
 umbrella `allay {}` block once and per-loader subprojects carrying
 only loader-specific config.
@@ -289,7 +289,7 @@ only loader-specific config.
 - [Allay's README](https://github.com/Roundaround/allay) — the Gradle plugin
   that builds Trove and bundles it into consumer mods. The
   `libBundle` mechanics live in Allay, not Trove.
-- [`examplemod`](https://github.com/Roundaround/examplemod) — multi-loader integration
+- [`examplemod`](https://github.com/Roundaround/mc-examplemod) — multi-loader integration
   example. Use it as a structural template if you're going
   Fabric → multi-loader as part of the migration.
 - RoundaLib — the legacy predecessor, kept

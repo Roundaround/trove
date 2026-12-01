@@ -87,7 +87,7 @@ Allay then, at the consumer's build:
 
 End result: two consumer mods bundling different Trove versions never collide in a shared JVM, and the mod loader sees only the consumer's manifest — Trove is invisible.
 
-The integration showcase at [`examplemod`](https://github.com/Roundaround/examplemod) exercises every Trove module on all three loaders.
+The integration showcase at [`examplemod`](https://github.com/Roundaround/mc-examplemod) exercises every Trove module on all three loaders.
 
 ## Data generation
 
@@ -223,5 +223,5 @@ There is no `publishMod` workflow at the Trove level — Trove is a library, not
 - [`MIGRATION.md`](MIGRATION.md) — step-by-step guide for consumer mods upgrading from legacy RoundaLib to Trove (Gradle plugin swap, `libBundle` dependencies, package rename, replaced events).
 - [`CLAUDE.md`](CLAUDE.md) — repo-local agent guidance.
 - [Allay's README](https://github.com/Roundaround/allay) — the Gradle plugin that builds Trove and bundles it into consumer mods.
-- [`examplemod`](https://github.com/Roundaround/examplemod) — multi-loader integration example exercising every Trove module across all three loaders.
+- [`examplemod`](https://github.com/Roundaround/mc-examplemod) — multi-loader integration example exercising every Trove module across all three loaders.
 - [RoundaLib](https://github.com/Roundaround/mc-fabric-roundalib) — Trove's legacy predecessor (Fabric-only).

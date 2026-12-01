@@ -1,6 +1,7 @@
 package me.roundaround.trove.gametest.neoforge;
 
 import me.roundaround.trove.gametest.GameTestLauncher;
+import me.roundaround.trove.gametest.mcp.McpBridge;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
@@ -22,5 +23,6 @@ import net.neoforged.fml.common.Mod;
 public final class GameTestNeoForgeEntrypoint {
     public GameTestNeoForgeEntrypoint(IEventBus modBus, ModContainer container) {
         GameTestLauncher.bootstrap();
+        McpBridge.bootstrap();
     }
 }

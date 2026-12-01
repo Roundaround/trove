@@ -1,6 +1,7 @@
 package me.roundaround.trove.gametest.fabric;
 
 import me.roundaround.trove.gametest.GameTestLauncher;
+import me.roundaround.trove.gametest.mcp.McpBridge;
 import net.fabricmc.api.ModInitializer;
 
 /**
@@ -20,5 +21,6 @@ public final class GameTestFabricEntrypoint implements ModInitializer {
     @Override
     public void onInitialize() {
         GameTestLauncher.bootstrap();
+        McpBridge.bootstrap();
     }
 }

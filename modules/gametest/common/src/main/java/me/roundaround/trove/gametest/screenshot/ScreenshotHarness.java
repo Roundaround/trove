@@ -5,6 +5,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.platform.Window;
 import me.roundaround.trove.gametest.ClientTestContext;
 import me.roundaround.trove.gametest.GameTestAssertionException;
+import me.roundaround.trove.mixin.MouseHandlerAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -86,7 +87,7 @@ public final class ScreenshotHarness {
       restore[1] = window.getScreenHeight();
       restore[2] = mc.options.guiScale().get();
       restore[3] = mc.options.showAutosaveIndicator().get() ? 1 : 0;
-      window.setWindowed(this.windowWidth, this.windowHeight);
+      resizeWindow(mc, this.windowWidth, this.windowHeight);
       mc.options.guiScale().set(this.guiScale);
       // The autosave toast fades in/out on the world-save cadence — a measured
       // run-to-run flake in the capture corner.
@@ -116,6 +117,40 @@ public final class ScreenshotHarness {
     }
 
     this.stabilized = true;
+  }
+
+  /**
+   * The golden {@code assertScreenshot(name)} would compare against inside {@code testClass}, or null when
+   * none exists. Needs the golden directories a game-test or MCP-armed run is given.
+   */
+  public ImageDiff.Cropped readGolden(String testClass, String name, boolean perLoader) {
+    if (!this.store.isConfigured()) {
+      throw new GameTestAssertionException("no golden directories configured (-Dtrove.gametest.goldenDirs is unset;"
+          + " enable allay { gametest { screenshots { } } })");
+    }
+    ScreenshotSpec spec = ScreenshotSpec.named(name);
+    if (perLoader) {
+      spec.perLoader();
+    }
+    Path golden = this.store.find(testClass, this.store.fileName(spec));
+    if (golden == null) {
+      return null;
+    }
+    Frame frame = readPng(golden);
+    return new ImageDiff.Cropped(frame.pixels, frame.width, frame.height);
+  }
+
+  public int defaultChannelTolerance() {
+    return this.defaultChannelTolerance;
+  }
+
+  public double defaultMaxDiffPercent() {
+    return this.defaultMaxDiffPercent;
+  }
+
+  /** Make the window windowed at {@code width} × {@code height} screen pixels. Render thread only. */
+  public static void resizeWindow(Minecraft mc, int width, int height) {
+    mc.getWindow().setWindowed(width, height);
   }
 
   public void assertScreenshot(ScreenshotSpec spec) {
@@ -298,21 +333,29 @@ public final class ScreenshotHarness {
     this.context.waitTicks(2);
   }
 
-  // MouseHandler has no position setter, and the warp alone can't be trusted —
-  // Wayland refuses it, so the tracked fields never update. Same
-  // cached-reflection tradeoff as GuiUtil.peekScissor. Best-effort: a field
-  // rename just leaves hover cursor-bound.
+  // The warp alone can't be trusted — Wayland refuses it, so the tracked fields never update.
   private static void forceTrackedMousePosition(Minecraft mc, double x, double y) {
-    try {
-      var xpos = net.minecraft.client.MouseHandler.class.getDeclaredField("xpos");
-      var ypos = net.minecraft.client.MouseHandler.class.getDeclaredField("ypos");
-      xpos.setAccessible(true);
-      ypos.setAccessible(true);
-      xpos.setDouble(mc.mouseHandler, x);
-      ypos.setDouble(mc.mouseHandler, y);
-    } catch (ReflectiveOperationException e) {
-      System.err.println("[trove-gametest] could not park the tracked mouse position: " + e);
+    MouseHandlerAccessor mouse = (MouseHandlerAccessor) (Object) mc.mouseHandler;
+    mouse.trove$setXpos(x);
+    mouse.trove$setYpos(y);
+  }
+
+  /**
+   * Capture the current frame in memory, cropped to {@code crop} when given. Unlike
+   * {@link #assertScreenshot}, this neither stabilizes the window nor parks the pointer: it shows the
+   * game as it is, hover included.
+   */
+  public ImageDiff.Cropped captureFrame(Region crop) {
+    Frame frame = this.capture();
+    if (crop != null) {
+      ImageDiff.Cropped cropped =
+          ImageDiff.crop(frame.pixels, frame.width, frame.height, this.resolve(crop, frame));
+      if (cropped.width() == 0 || cropped.height() == 0) {
+        throw new GameTestAssertionException("capture region lies outside the framebuffer");
+      }
+      return cropped;
     }
+    return new ImageDiff.Cropped(frame.pixels, frame.width, frame.height);
   }
 
   private static Path writePng(Path path, Frame frame) {

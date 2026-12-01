@@ -41,6 +41,7 @@ public final class TestWorldBuilder {
     private boolean stopTime = true;
     private boolean clearWeather = true;
     private int loadTimeoutTicks = 20 * 60;
+    private String levelNamePrefix = LEVEL_NAME_PREFIX;
 
     TestWorldBuilder(ClientTestContext context) {
         this.context = context;
@@ -79,6 +80,15 @@ public final class TestWorldBuilder {
 
     public TestWorldBuilder loadTimeoutTicks(int ticks) {
         this.loadTimeoutTicks = ticks;
+        return this;
+    }
+
+    /**
+     * Folder-name prefix for the created world. The runner sweeps only the default
+     * {@code trove-gametest-} prefix, so worlds under any other prefix survive between runs.
+     */
+    public TestWorldBuilder levelNamePrefix(String prefix) {
+        this.levelNamePrefix = prefix;
         return this;
     }
 
@@ -154,7 +164,7 @@ public final class TestWorldBuilder {
      */
     private void createFreshWorld() {
         GameType type = "creative".equals(gameMode) ? GameType.CREATIVE : GameType.SURVIVAL;
-        String levelName = LEVEL_NAME_PREFIX + System.currentTimeMillis()
+        String levelName = levelNamePrefix + System.currentTimeMillis()
                 + "-" + WORLD_SEQ.incrementAndGet();
         context.runOnClient(mc -> {
             LevelSettings settings = new LevelSettings(

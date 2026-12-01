@@ -6,6 +6,7 @@ import me.roundaround.trove.event.ServerLifecycle;
 import java.util.ArrayList;
 import java.util.List;
 
+// TODO(TR-040): at the next Minecraft retarget (26.4?), move the harness out of me.roundaround.trove.gametest — it is outgrowing game tests (TR-038).
 /**
  * Entry point called directly by each loader's gametest entrypoint
  * (trove-{loader}-gametest) at mod construction (formerly a reflective hop

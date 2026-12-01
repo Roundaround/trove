@@ -5,7 +5,9 @@ import net.minecraft.client.Minecraft;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.List;
 import java.util.stream.Stream;
 
 /**
@@ -47,7 +49,7 @@ final class ClientTestRunner {
 
         // Let the client settle onto the title screen before driving anything.
         try {
-            context.waitFor(mc -> mc.screen != null || mc.level != null, 20 * 60);
+            context.waitFor(ClientTestRunner::isPastStartup, 20 * 60);
         } catch (RuntimeException e) {
             System.err.println("[trove-gametest] client never reached a screen: " + e);
         }
@@ -110,6 +112,47 @@ final class ClientTestRunner {
                 "client game-test run did not finish (hang, crash, or external timeout before the "
                         + "report was written) — overwritten with real results on a clean run"));
         sentinel.write(Path.of(reportDir));
+    }
+
+    /**
+     * Run {@code tests} in the live session, the way the runner does but without a report file or a halt.
+     * Each test gets the usual clean-up afterwards, except a failure with {@code stopOnFailure}, which
+     * stops the run there and leaves the failing world open for inspection.
+     */
+    static List<TestOutcome> runInSession(ClientTestContext context, List<String> tests, boolean stopOnFailure) {
+        List<TestOutcome> outcomes = new ArrayList<>();
+        for (String fqn : tests) {
+            long start = monotonicMs();
+            context.setCurrentTest(fqn);
+            boolean keepWorld = false;
+            try {
+                instantiate(fqn).runTest(context);
+                outcomes.add(new TestOutcome(fqn, true, monotonicMs() - start, null));
+            } catch (Throwable t) {
+                outcomes.add(new TestOutcome(fqn, false, monotonicMs() - start, String.valueOf(t)));
+                keepWorld = stopOnFailure;
+            } finally {
+                if (!keepWorld) {
+                    cleanup(context);
+                }
+                context.setCurrentTest(null);
+            }
+            if (keepWorld) {
+                break;
+            }
+        }
+        return outcomes;
+    }
+
+    /**
+     * The game is past its startup screens: 26.3 reports the client started while "Loading Minecraft" (a
+     * GenericMessageScreen) is still up, then swaps in the title screen ~20 ticks later, closing whatever a
+     * test opened in between.
+     */
+    static boolean isPastStartup(Minecraft mc) {
+        return mc.level != null || (mc.screen != null
+                && !(mc.screen instanceof net.minecraft.client.gui.screens.GenericMessageScreen)
+                && mc.getOverlay() == null);
     }
 
     private static ClientTest instantiate(String fqn) throws ReflectiveOperationException {

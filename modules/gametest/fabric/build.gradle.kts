@@ -34,12 +34,17 @@ dependencies {
     // gametest source set still sees trove-common via libBundle on its own
     // compile classpath.
     compileOnly(project(":trove-common"))
+    // The MCP config tool; loaded only when the consumer bundles these, so they stay compileOnly too.
+    compileOnly(project(":trove-config"))
+    compileOnly(project(":trove-config-gui"))
 
     // Unit tests for the pure golden-screenshot compare engine (ImageDiff and
     // friends, shared common source). One loader's test task suffices — the
     // classes under test carry no loader or Minecraft imports.
     testImplementation(platform("org.junit:junit-bom:5.11.3"))
     testImplementation("org.junit.jupiter:junit-jupiter")
+    // The MCP endpoint tests need Gson, which the game provides at runtime; same version as MC 26.3 ships.
+    testImplementation("com.google.code.gson:gson:2.14.0")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 

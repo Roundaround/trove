@@ -1,6 +1,7 @@
 package me.roundaround.trove.gametest.forge;
 
 import me.roundaround.trove.gametest.GameTestLauncher;
+import me.roundaround.trove.gametest.mcp.McpBridge;
 import net.minecraftforge.fml.common.Mod;
 
 /**
@@ -17,5 +18,6 @@ import net.minecraftforge.fml.common.Mod;
 public final class GameTestForgeEntrypoint {
     public GameTestForgeEntrypoint() {
         GameTestLauncher.bootstrap();
+        McpBridge.bootstrap();
     }
 }

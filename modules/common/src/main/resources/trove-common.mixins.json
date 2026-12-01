@@ -8,8 +8,16 @@
     "ServerCommonPacketListenerImplAccessor"
   ],
   "client": [
+    "AbstractContainerScreenAccessor",
     "ChatComponentAccessor",
-    "KeyMappingAccessor"
+    "ClientTextTooltipAccessor",
+    "GuiGraphicsExtractorMixin",
+    "GuiMixin",
+    "KeyboardHandlerAccessor",
+    "KeyMappingAccessor",
+    "MouseHandlerAccessor",
+    "SystemToastAccessor",
+    "ToastManagerMixin"
   ],
   "injectors": {
     "defaultRequire": 1

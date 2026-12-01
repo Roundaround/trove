@@ -20,4 +20,7 @@ dependencies {
     // provided at test runtime by the consumer's relocated bundle, never
     // re-bundled here.
     compileOnly(project(":trove-common"))
+    // The MCP config tool; loaded only when the consumer bundles these, so they stay compileOnly too.
+    compileOnly(project(":trove-config"))
+    compileOnly(project(":trove-config-gui"))
 }

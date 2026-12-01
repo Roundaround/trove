@@ -524,6 +524,7 @@ public final class ClientTestContext {
      * no screen open the wheel changes the selected hotbar slot, as in play.
      */
     public void scroll(double x, double y, double amount) {
+        awaitNoOverlay();
         runOnClient(mc -> {
             placeCursor(mc, x, y);
             mc.mouseHandler.onScroll(mc.getWindow().handle(), 0.0, amount);
@@ -533,6 +534,7 @@ public final class ClientTestContext {
 
     /** Turn the wheel {@code amount} notches where the cursor already is. */
     public void scroll(double amount) {
+        awaitNoOverlay();
         runOnClient(mc -> mc.mouseHandler.onScroll(mc.getWindow().handle(), 0.0, amount));
         waitTicks(2);
     }
@@ -556,6 +558,7 @@ public final class ClientTestContext {
                 throw new GameTestAssertionException("unknown key name \"" + name + "\" (expected e.g. key.keyboard.f3)");
             }
         }
+        awaitNoOverlay();
         int[] pressed = {0};
         try {
             for (InputConstants.Key key : resolved) {
@@ -578,6 +581,7 @@ public final class ClientTestContext {
 
     /** Type {@code text} into whatever has focus on the open screen, one character event per code point. */
     public void typeText(String text) {
+        awaitNoOverlay();
         runOnClient(mc -> {
             long handle = mc.getWindow().handle();
             text.codePoints().forEach(codepoint -> mc.keyboardHandler.charTyped(handle, new CharacterEvent(codepoint)));
@@ -601,11 +605,17 @@ public final class ClientTestContext {
     }
 
     private void sendButton(double x, double y, MouseButton button, int modifiers, int action) {
+        awaitNoOverlay();
         runOnClient(mc -> {
             placeCursor(mc, x, y);
             mc.mouseHandler.onButton(mc.getWindow().handle(), new MouseButtonInfo(button.code, modifiers), action);
         });
         waitTick();
+    }
+
+    /** Vanilla drops mouse and key input while a loading overlay is up (startup, resource reloads). */
+    private void awaitNoOverlay() {
+        waitFor(mc -> mc.gui.overlay() == null);
     }
 
     private static void sendKey(Minecraft mc, InputConstants.Key key, int action, int modifiers) {

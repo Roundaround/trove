@@ -155,12 +155,17 @@ public final class ClientWorld implements AutoCloseable {
     // Movement — drive vanilla key mappings, held across ticks
     // ------------------------------------------------------------------
 
-    /** Hold {@code mapping} down for {@code ticks} client ticks, then release. */
+    /** Hold {@code mapping} down for {@code ticks} client ticks, then release — even if interrupted. */
     public void holdKey(Function<Minecraft, KeyMapping> mapping, int ticks) {
         context.runOnClient(mc -> mapping.apply(mc).setDown(true));
-        context.waitTicks(ticks);
-        context.runOnClient(mc -> mapping.apply(mc).setDown(false));
-        context.waitTick();
+        try {
+            context.waitTicks(ticks);
+        } finally {
+            ClientTestContext.releaseEvenIfInterrupted(() -> {
+                context.runOnClient(mc -> mapping.apply(mc).setDown(false));
+                context.waitTick();
+            });
+        }
     }
 
     /** Tap {@code mapping} for a single tick (drives poll-based bindings, e.g. movement). */
@@ -216,12 +221,17 @@ public final class ClientWorld implements AutoCloseable {
             mc.options.keySprint.setDown(true);
             mc.options.keyUp.setDown(true);
         });
-        context.waitTicks(ticks);
-        context.runOnClient(mc -> {
-            mc.options.keySprint.setDown(false);
-            mc.options.keyUp.setDown(false);
-        });
-        context.waitTick();
+        try {
+            context.waitTicks(ticks);
+        } finally {
+            ClientTestContext.releaseEvenIfInterrupted(() -> {
+                context.runOnClient(mc -> {
+                    mc.options.keySprint.setDown(false);
+                    mc.options.keyUp.setDown(false);
+                });
+                context.waitTick();
+            });
+        }
     }
 
     /**

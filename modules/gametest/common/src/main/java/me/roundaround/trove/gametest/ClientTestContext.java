@@ -1,12 +1,20 @@
 package me.roundaround.trove.gametest;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.Window;
 import me.roundaround.trove.event.ClientLifecycle;
+import me.roundaround.trove.event.ScreenTooltips;
 import me.roundaround.trove.event.Subscription;
 import me.roundaround.trove.gametest.screenshot.ScreenshotHarness;
 import me.roundaround.trove.gametest.screenshot.ScreenshotSpec;
 import me.roundaround.trove.mixin.ChatComponentAccessor;
+import me.roundaround.trove.mixin.MouseHandlerAccessor;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.util.FormattedCharSequence;
+import org.lwjgl.sdl.SDLKeyboard;
 import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.components.AbstractButton;
@@ -57,6 +65,8 @@ public final class ClientTestContext {
     private volatile int ticks;
     private final int timeoutTicks;
     private Subscription tickSubscription;
+    private Subscription tooltipSubscription;
+    private volatile List<FormattedCharSequence> queuedTooltip;
     private final List<Runnable> cleanups = new ArrayList<>();
 
     ClientTestContext(int timeoutSeconds) {
@@ -68,6 +78,9 @@ public final class ClientTestContext {
         if (tickSubscription == null) {
             tickSubscription = ClientLifecycle.onTick(this::onClientTick);
         }
+        if (tooltipSubscription == null) {
+            tooltipSubscription = ScreenTooltips.onQueued((lines, x, y) -> queuedTooltip = lines);
+        }
     }
 
     /** Stop observing client ticks. Called by the runner after the last test. */
@@ -75,6 +88,10 @@ public final class ClientTestContext {
         if (tickSubscription != null) {
             tickSubscription.close();
             tickSubscription = null;
+        }
+        if (tooltipSubscription != null) {
+            tooltipSubscription.close();
+            tooltipSubscription = null;
         }
     }
 
@@ -426,6 +443,220 @@ public final class ClientTestContext {
         }
     }
 
+    // ------------------------------------------------------------------
+    // Pointer and raw keys — through MouseHandler / KeyboardHandler, the
+    // same entry points real input takes. Coordinates are GUI-scaled.
+    // ------------------------------------------------------------------
+
+    /** Move the cursor to {@code (x, y)}, so hover states and tooltips show on the next frame. */
+    public void moveMouse(double x, double y) {
+        runOnClient(mc -> {
+            placeCursor(mc, x, y);
+            Screen screen = mc.gui.screen();
+            if (screen != null) {
+                screen.mouseMoved(x, y);
+                screen.afterMouseMove();
+            }
+        });
+        waitTicks(2);
+    }
+
+    /** Left-click at {@code (x, y)}. */
+    public void clickAt(double x, double y) {
+        clickAt(x, y, MouseButton.LEFT, Set.of());
+    }
+
+    /** Press and release {@code button} at {@code (x, y)} with {@code modifiers} held. */
+    public void clickAt(double x, double y, MouseButton button, Set<Modifier> modifiers) {
+        mouseDown(x, y, button, modifiers);
+        mouseUp(x, y, button, modifiers);
+    }
+
+    public void mouseDown(double x, double y, MouseButton button, Set<Modifier> modifiers) {
+        sendButton(x, y, button, Modifier.bits(modifiers), 1);
+    }
+
+    public void mouseUp(double x, double y, MouseButton button, Set<Modifier> modifiers) {
+        sendButton(x, y, button, Modifier.bits(modifiers), 0);
+    }
+
+    /** Left-drag from {@code (fromX, fromY)} to {@code (toX, toY)} in eight steps, one per tick. */
+    public void drag(double fromX, double fromY, double toX, double toY) {
+        drag(fromX, fromY, toX, toY, MouseButton.LEFT, 8);
+    }
+
+    /**
+     * Press {@code button} at the start, move to the end in {@code steps} ticks — each step a
+     * {@code mouseMoved} plus {@code mouseDragged} on the open screen — then release. The button is
+     * released even if the drag is interrupted.
+     */
+    public void drag(double fromX, double fromY, double toX, double toY, MouseButton button, int steps) {
+        int count = Math.max(1, steps);
+        mouseDown(fromX, fromY, button, Set.of());
+        try {
+            double lastX = fromX;
+            double lastY = fromY;
+            for (int i = 1; i <= count; i++) {
+                double x = fromX + (toX - fromX) * i / count;
+                double y = fromY + (toY - fromY) * i / count;
+                double dx = x - lastX;
+                double dy = y - lastY;
+                runOnClient(mc -> {
+                    placeCursor(mc, x, y);
+                    Screen screen = mc.gui.screen();
+                    if (screen != null) {
+                        screen.mouseMoved(x, y);
+                        screen.mouseDragged(new MouseButtonEvent(x, y, new MouseButtonInfo(button.code, 0)), dx, dy);
+                        screen.afterMouseMove();
+                    }
+                });
+                lastX = x;
+                lastY = y;
+                waitTick();
+            }
+        } finally {
+            releaseEvenIfInterrupted(() -> mouseUp(toX, toY, button, Set.of()));
+        }
+    }
+
+    /**
+     * Turn the wheel {@code amount} notches (positive scrolls up) with the cursor at {@code (x, y)}. With
+     * no screen open the wheel changes the selected hotbar slot, as in play.
+     */
+    public void scroll(double x, double y, double amount) {
+        runOnClient(mc -> {
+            placeCursor(mc, x, y);
+            mc.mouseHandler.onScroll(mc.getWindow().handle(), 0.0, amount);
+        });
+        waitTicks(2);
+    }
+
+    /** Turn the wheel {@code amount} notches where the cursor already is. */
+    public void scroll(double amount) {
+        runOnClient(mc -> mc.mouseHandler.onScroll(mc.getWindow().handle(), 0.0, amount));
+        waitTicks(2);
+    }
+
+    /**
+     * Press {@code keys} together for one tick, in order, then release them in reverse. Keys are
+     * {@link InputConstants} names such as {@code "key.keyboard.f3"} or {@code "key.mouse.right"}, so
+     * debug combinations like F3+M and keys no key mapping owns work too.
+     */
+    public void pressKeys(String... keys) {
+        holdKeys(1, keys);
+    }
+
+    /** Hold {@code keys} together for {@code ticks} ticks; see {@link #pressKeys}. Released even if interrupted. */
+    public void holdKeys(int ticks, String... keys) {
+        List<InputConstants.Key> resolved = new ArrayList<>(keys.length);
+        for (String name : keys) {
+            try {
+                resolved.add(InputConstants.getKey(name));
+            } catch (IllegalArgumentException | IndexOutOfBoundsException e) {
+                throw new GameTestAssertionException("unknown key name \"" + name + "\" (expected e.g. key.keyboard.f3)");
+            }
+        }
+        int[] pressed = {0};
+        try {
+            for (InputConstants.Key key : resolved) {
+                int modifiers = modifierBits(resolved.subList(0, pressed[0] + 1));
+                runOnClient(mc -> sendKey(mc, key, 1, modifiers));
+                pressed[0]++;
+            }
+            waitTicks(Math.max(1, ticks));
+        } finally {
+            releaseEvenIfInterrupted(() -> {
+                for (int i = pressed[0] - 1; i >= 0; i--) {
+                    InputConstants.Key key = resolved.get(i);
+                    int modifiers = modifierBits(resolved.subList(0, i));
+                    runOnClient(mc -> sendKey(mc, key, 0, modifiers));
+                }
+                waitTick();
+            });
+        }
+    }
+
+    /** Type {@code text} into whatever has focus on the open screen, one character event per code point. */
+    public void typeText(String text) {
+        runOnClient(mc -> {
+            long handle = mc.getWindow().handle();
+            text.codePoints().forEach(codepoint -> mc.keyboardHandler.charTyped(handle, new CharacterEvent(codepoint)));
+        });
+        waitTick();
+    }
+
+    /**
+     * The tooltip showing right now, one string per text line, or an empty list when none is. Reads
+     * whatever the last frames queued — widget, item and custom tooltips alike — so hover first with
+     * {@link #moveMouse}.
+     */
+    public List<String> tooltip() {
+        runOnClient(mc -> queuedTooltip = null);
+        waitTicks(2);
+        List<FormattedCharSequence> lines = queuedTooltip;
+        if (lines == null) {
+            return List.of();
+        }
+        return computeOnClient(mc -> lines.stream().map(ScreenTooltips::plainText).toList());
+    }
+
+    private void sendButton(double x, double y, MouseButton button, int modifiers, int action) {
+        runOnClient(mc -> {
+            placeCursor(mc, x, y);
+            mc.mouseHandler.onButton(mc.getWindow().handle(), new MouseButtonInfo(button.code, modifiers), action);
+        });
+        waitTick();
+    }
+
+    private static void sendKey(Minecraft mc, InputConstants.Key key, int action, int modifiers) {
+        long handle = mc.getWindow().handle();
+        if (key.getType() == InputConstants.Type.MOUSE) {
+            mc.mouseHandler.onButton(handle, new MouseButtonInfo(key.getValue(), modifiers), action);
+            return;
+        }
+        int scancode = key.getValue();
+        int keycode = SDLKeyboard.SDL_GetKeyFromScancode(scancode, (short) 0, false);
+        mc.keyboardHandler.keyPress(handle, action, new KeyEvent(scancode, keycode, modifiers));
+    }
+
+    private static int modifierBits(List<InputConstants.Key> held) {
+        int bits = 0;
+        for (InputConstants.Key key : held) {
+            if (key.getType() != InputConstants.Type.KEYBOARD) {
+                continue;
+            }
+            bits |= switch (key.getValue()) {
+                case InputConstants.KEY_LSHIFT, InputConstants.KEY_RSHIFT -> Modifier.SHIFT.bit;
+                case InputConstants.KEY_LCONTROL, InputConstants.KEY_RCONTROL -> Modifier.CTRL.bit;
+                case InputConstants.KEY_LALT, InputConstants.KEY_RALT -> Modifier.ALT.bit;
+                default -> 0;
+            };
+        }
+        return bits;
+    }
+
+    /** Window coordinates are what MouseHandler tracks and what screens read hover from each frame. */
+    private static void placeCursor(Minecraft mc, double x, double y) {
+        Window window = mc.getWindow();
+        MouseHandlerAccessor mouse = (MouseHandlerAccessor) (Object) mc.mouseHandler;
+        mouse.trove$setXpos(x * window.getScreenWidth() / window.getGuiScaledWidth());
+        mouse.trove$setYpos(y * window.getScreenHeight() / window.getGuiScaledHeight());
+    }
+
+    /** Run a release step even when the thread was interrupted, so no key or button stays held. */
+    static void releaseEvenIfInterrupted(Runnable release) {
+        boolean interrupted = Thread.interrupted();
+        try {
+            release.run();
+        } catch (RuntimeException e) {
+            System.err.println("[trove-gametest] input release failed: " + e);
+        } finally {
+            if (interrupted) {
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
+
     /** Save a screenshot under {@code run/screenshots/}; returns its path. */
     public Path screenshot(String name) {
         return computeOnClient(mc -> {
@@ -478,7 +709,7 @@ public final class ClientTestContext {
         this.screenshotHarness().stabilize();
     }
 
-    private ScreenshotHarness screenshotHarness() {
+    ScreenshotHarness screenshotHarness() {
         if (this.screenshotHarness == null) {
             this.screenshotHarness = new ScreenshotHarness(
                     this, ClientTestContext::mainRenderTarget, () -> this.currentTestClassName);

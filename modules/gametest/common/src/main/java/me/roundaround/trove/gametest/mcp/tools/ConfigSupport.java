@@ -85,19 +85,22 @@ final class ConfigSupport {
         if (option.isDisabled()) {
             throw new ToolException("OPTION_DISABLED", false, option.getPath().toString(".") + " is disabled right now");
         }
+        setTyped(option, value);
+    }
+
+    /** On a bad value the previous pending value comes back, not the saved one. */
+    private static <D> void setTyped(ConfigOption<D> option, JsonElement value) {
+        D previous = option.getPendingValue();
         try {
             option.deserialize(toJava(value));
         } catch (RuntimeException e) {
+            option.setValue(previous);
             throw ToolException.invalid("could not set " + option.getPath().toString(".") + " from " + value + ": " + e);
         }
-        if (!pendingIsValid(option)) {
-            option.revert();
+        if (!option.validate(option.getPendingValue())) {
+            option.setValue(previous);
             throw ToolException.invalid(value + " is not a valid value for " + option.getPath().toString("."));
         }
-    }
-
-    private static <D> boolean pendingIsValid(ConfigOption<D> option) {
-        return option.validate(option.getPendingValue());
     }
 
     /** Write every config of {@code mod} (or every mod) to its store, committing pending values. */

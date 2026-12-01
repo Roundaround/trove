@@ -24,9 +24,11 @@ public final class ToolRegistry {
         return this.tools.values();
     }
 
-    JsonArray toJson() {
+    JsonArray toJson(boolean onlyReadOnly) {
         JsonArray out = new JsonArray();
-        this.tools.values().forEach(tool -> out.add(tool.toJson()));
+        this.tools.values().stream()
+                .filter(tool -> !onlyReadOnly || tool.readOnly())
+                .forEach(tool -> out.add(tool.toJson()));
         return out;
     }
 }

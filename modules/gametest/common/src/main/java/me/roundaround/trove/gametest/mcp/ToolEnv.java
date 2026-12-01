@@ -16,6 +16,8 @@ public final class ToolEnv {
     private final ClientTestContext context;
     private final ClientWorld world;
     private final McpSettings settings;
+    private final java.util.Map<String, me.roundaround.trove.gametest.screenshot.ImageDiff.Cropped> baselines =
+            new java.util.concurrent.ConcurrentHashMap<>();
 
     ToolEnv(ClientTestContext context, McpSettings settings) {
         this.context = context;
@@ -72,6 +74,11 @@ public final class ToolEnv {
 
     public ScreenshotHarness screenshots() {
         return DriverAccess.screenshots(this.context);
+    }
+
+    /** Captures kept by {@code screenshot save_as}, for later comparison. */
+    public java.util.Map<String, me.roundaround.trove.gametest.screenshot.ImageDiff.Cropped> baselines() {
+        return this.baselines;
     }
 
     public boolean allowRemoteServers() {

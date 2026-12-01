@@ -46,6 +46,16 @@ public final class WorldTools {
                         .prop("clear_weather", Schema.bool("Default true.")))
                 .handler(WorldTools::createWorld));
 
+        tools.add(Tool.builder("open_world")
+                .title("Open world")
+                .description("Load an existing single-player save by its folder name and wait until the player is "
+                        + "in. Without name, lists the saves. Reports whether the save allows commands, since "
+                        + "run_command and most setup tools need them.")
+                .destructive()
+                .budgetSeconds(180)
+                .schema(Schema.object().prop("name", Schema.string("The save's folder name under saves/.")))
+                .handler(WorldTools::openWorld));
+
         tools.add(Tool.builder("connect_server")
                 .title("Connect to server")
                 .description("Join a server by host:port and wait until the player is in. Loopback addresses only "
@@ -102,6 +112,49 @@ public final class WorldTools {
         BlockPos pos = world.playerBlockPos();
         return ToolResult.structured("World \"" + out.get("name").getAsString() + "\" loaded. Player at "
                 + pos.getX() + " " + pos.getY() + " " + pos.getZ() + ", facing " + out.get("facing").getAsString() + ".", out);
+    }
+
+    private static ToolResult openWorld(Args args, ToolEnv env) throws java.io.IOException {
+        java.nio.file.Path saves = env.client(mc -> mc.gameDirectory.toPath().resolve("saves"));
+        if (!args.has("name")) {
+            JsonArray names = new JsonArray();
+            if (java.nio.file.Files.isDirectory(saves)) {
+                try (var stream = java.nio.file.Files.list(saves)) {
+                    stream.filter(java.nio.file.Files::isDirectory)
+                            .map(path -> path.getFileName().toString())
+                            .sorted()
+                            .forEach(names::add);
+                }
+            }
+            JsonObject out = new JsonObject();
+            out.add("saves", names);
+            return ToolResult.structured(names.size() + " saves.", out);
+        }
+        String name = args.string("name");
+        if (name.contains("/") || name.contains("\\") || name.contains("..")
+                || !java.nio.file.Files.isDirectory(saves.resolve(name))) {
+            throw new ToolException("NO_SUCH_WORLD", false, "no save folder named " + name + "; call open_world without name to list them");
+        }
+        if (env.client(mc -> mc.level != null || mc.getConnection() != null)) {
+            env.context().returnToTitle();
+        }
+        env.client(mc -> {
+            mc.createWorldOpenFlows().openWorld(name, () -> mc.setScreenAndShow(new net.minecraft.client.gui.screens.TitleScreen()));
+            return null;
+        });
+        env.context().waitFor(mc -> mc.level != null && mc.player != null && mc.getSingleplayerServer() != null
+                && mc.getSingleplayerServer().isReady()
+                && !mc.getSingleplayerServer().getPlayerList().getPlayers().isEmpty(), 20 * 150);
+        JsonObject out = env.client(mc -> {
+            JsonObject json = new JsonObject();
+            json.addProperty("name", name);
+            json.addProperty("commands_allowed", mc.getSingleplayerServer().getWorldData().isAllowCommands());
+            json.add("pos", Json.doubles(mc.player.getX(), mc.player.getY(), mc.player.getZ()));
+            return json;
+        });
+        boolean cheats = out.get("commands_allowed").getAsBoolean();
+        return ToolResult.structured("Opened \"" + name + "\"" + (cheats ? "." : "; commands are OFF in this save, so run_command "
+                + "and the setup tools will fail."), out);
     }
 
     private static ToolResult connectServer(Args args, ToolEnv env) {

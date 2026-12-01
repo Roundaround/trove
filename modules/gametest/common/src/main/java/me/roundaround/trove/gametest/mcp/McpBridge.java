@@ -10,9 +10,14 @@ import me.roundaround.trove.event.ClientLifecycle;
 import me.roundaround.trove.gametest.ClientTestContext;
 import me.roundaround.trove.gametest.DriverAccess;
 import me.roundaround.trove.gametest.GameTestAssertionException;
+import me.roundaround.trove.gametest.mcp.tools.EventTools;
+import me.roundaround.trove.gametest.mcp.tools.InputTools;
+import me.roundaround.trove.gametest.mcp.tools.InspectTools;
 import me.roundaround.trove.gametest.mcp.tools.ObserveTools;
 import me.roundaround.trove.gametest.mcp.tools.PlayerTools;
 import me.roundaround.trove.gametest.mcp.tools.ScreenTools;
+import me.roundaround.trove.gametest.mcp.tools.SettingsTools;
+import me.roundaround.trove.gametest.mcp.tools.TestTools;
 import me.roundaround.trove.gametest.mcp.tools.WaitTools;
 import me.roundaround.trove.gametest.mcp.tools.WorldTools;
 import net.minecraft.client.InactivityFpsLimit;
@@ -27,6 +32,7 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Map;
+import java.util.ServiceLoader;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
@@ -63,6 +69,7 @@ public final class McpBridge {
     private final ExecutorService agent = Executors.newSingleThreadExecutor(daemon("trove-mcp-agent"));
     private final ExecutorService observer = Executors.newSingleThreadExecutor(daemon("trove-mcp-observer"));
     private final Map<String, Future<ToolResult>> inFlight = new ConcurrentHashMap<>();
+    private final EventLog events = new EventLog();
     private ToolEnv env;
     private volatile boolean ready;
     private volatile boolean paused;
@@ -98,6 +105,8 @@ public final class McpBridge {
     private void start() throws IOException {
         Files.createDirectories(this.settings.dir());
         McpToken token = McpToken.loadOrCreate(this.settings.tokenFile());
+        McpToken readOnlyToken = McpToken.loadOrCreate(this.settings.tokenFile().resolveSibling(
+                this.settings.tokenFile().getFileName() + "-readonly"));
 
         McpEndpoint endpoint = new McpEndpoint(new McpEndpoint.Service() {
             @Override
@@ -114,7 +123,7 @@ public final class McpBridge {
             public void onNotification(String method, JsonObject params) {
                 McpBridge.this.onNotification(method, params);
             }
-        }, token);
+        }, token, readOnlyToken);
         HttpServer server;
         try {
             server = HttpServer.create(
@@ -131,6 +140,7 @@ public final class McpBridge {
         ClientTestContext context = DriverAccess.openClientContext(this.settings.callTimeoutSeconds());
         this.env = new ToolEnv(context, this.settings);
         this.registerPauseKey();
+        this.events.start();
         ClientLifecycle.onStart(this::onClientStarted);
         ClientLifecycle.onStop(() -> server.stop(0));
 
@@ -152,6 +162,19 @@ public final class McpBridge {
         PlayerTools.register(this.tools);
         ScreenTools.register(this.tools);
         WaitTools.register(this.tools);
+        EventTools.register(this.tools, this.events);
+        InputTools.register(this.tools);
+        InspectTools.register(this.tools);
+        SettingsTools.register(this.tools);
+        TestTools.register(this.tools, this.settings.tests());
+        for (McpToolProvider provider : ServiceLoader.load(McpToolProvider.class, McpBridge.class.getClassLoader())) {
+            try {
+                provider.register(this.tools);
+                System.out.println("[trove-mcp] added tools from " + provider.getClass().getName());
+            } catch (RuntimeException | LinkageError e) {
+                System.err.println("[trove-mcp] tools from " + provider.getClass().getName() + " failed to register: " + e);
+            }
+        }
     }
 
     private void registerPauseKey() {
@@ -176,6 +199,7 @@ public final class McpBridge {
         // The window sits unfocused while an agent works: don't pause the game or throttle frames for it.
         mc.options.pauseOnLostFocus = false;
         mc.options.inactivityFpsLimit().set(InactivityFpsLimit.MINIMIZED);
+        this.events.onClientStarted(mc);
         this.ready = true;
     }
 

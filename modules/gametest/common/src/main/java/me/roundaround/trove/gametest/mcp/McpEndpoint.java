@@ -42,11 +42,18 @@ final class McpEndpoint implements HttpHandler {
 
     private final Service bridge;
     private final McpToken token;
+    private final McpToken readOnlyToken;
     private volatile int port;
 
     McpEndpoint(Service bridge, McpToken token) {
+        this(bridge, token, null);
+    }
+
+    /** {@code readOnlyToken}, when given, may list and call only read-only tools. */
+    McpEndpoint(Service bridge, McpToken token, McpToken readOnlyToken) {
         this.bridge = bridge;
         this.token = token;
+        this.readOnlyToken = readOnlyToken;
     }
 
     void setPort(int port) {
@@ -70,7 +77,10 @@ final class McpEndpoint implements HttpHandler {
                 this.sendStatus(exchange, 405);
                 return;
             }
-            if (!this.token.matchesHeader(exchange.getRequestHeaders().getFirst("Authorization"))) {
+            String authorization = exchange.getRequestHeaders().getFirst("Authorization");
+            boolean fullAccess = this.token.matchesHeader(authorization);
+            boolean readOnly = !fullAccess && this.readOnlyToken != null && this.readOnlyToken.matchesHeader(authorization);
+            if (!fullAccess && !readOnly) {
                 exchange.getResponseHeaders().add("WWW-Authenticate", "Bearer");
                 this.sendStatus(exchange, 401);
                 return;
@@ -121,7 +131,7 @@ final class McpEndpoint implements HttpHandler {
                 this.sendStatus(exchange, 202);
                 return;
             }
-            this.sendJson(exchange, 200, this.dispatch(id, method, params));
+            this.sendJson(exchange, 200, this.dispatch(id, method, params, readOnly));
         } catch (RuntimeException e) {
             System.err.println("[trove-mcp] request failed: " + e);
             this.sendJson(exchange, 500, errorResponse(null, -32603, "Internal error: " + e, null));
@@ -165,7 +175,7 @@ final class McpEndpoint implements HttpHandler {
         return "Unsupported protocol version " + header;
     }
 
-    private JsonObject dispatch(JsonElement id, String method, JsonObject params) {
+    private JsonObject dispatch(JsonElement id, String method, JsonObject params, boolean readOnly) {
         return switch (method) {
             case "initialize" -> {
                 String requested = params.has("protocolVersion") ? params.get("protocolVersion").getAsString() : LEGACY;
@@ -184,13 +194,17 @@ final class McpEndpoint implements HttpHandler {
             case "ping" -> resultResponse(id, new JsonObject());
             case "tools/list" -> {
                 JsonObject result = new JsonObject();
-                result.add("tools", this.bridge.tools().toJson());
+                result.add("tools", this.bridge.tools().toJson(readOnly));
                 yield resultResponse(id, result);
             }
             case "tools/call" -> {
                 String name = params.has("name") ? params.get("name").getAsString() : "";
                 if (this.bridge.tools().get(name) == null) {
                     yield errorResponse(id, -32602, "Unknown tool: " + name, null);
+                }
+                if (readOnly && !this.bridge.tools().get(name).readOnly()) {
+                    yield resultResponse(id, ToolResult.error(new ToolException("READ_ONLY_TOKEN", false,
+                            "this token may call only read-only tools; " + name + " changes the game")).toJson());
                 }
                 JsonObject arguments = params.has("arguments") && params.get("arguments").isJsonObject()
                         ? params.getAsJsonObject("arguments")

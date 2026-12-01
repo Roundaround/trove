@@ -82,7 +82,11 @@ public final class ObserveTools {
                 .schema(Schema.object()
                         .prop("max_width", Schema.integer("Largest width to return, 64–3840. Default 1280."))
                         .prop("region", Schema.anyObject("{x, y, width, height} in GUI coordinates."))
-                        .prop("hide_gui", Schema.bool("Hide the HUD (F1) for the capture.")))
+                        .prop("hide_gui", Schema.bool("Hide the HUD (F1) for the capture."))
+                        .prop("save_as", Schema.string("Keep this capture as a named baseline for later compare_to."))
+                        .prop("compare_to", Schema.string("baseline:<name>, or golden:<TestClass>/<name> for a game-test "
+                                + "golden; returns the mismatch and a magenta diff image."))
+                        .prop("per_loader", Schema.bool("The golden is per-loader. Default false.")))
                 .handler(ObserveTools::screenshot));
 
         tools.add(Tool.builder("describe_screen")
@@ -248,10 +252,65 @@ public final class ObserveTools {
         data.addProperty("height", scaled.height());
         data.addProperty("source_width", frame.width());
         data.addProperty("source_height", frame.height());
-        return ToolResult.text("image/png, " + scaled.width() + " × " + scaled.height()
+        String saveAs = args.string("save_as", null);
+        if (saveAs != null) {
+            env.baselines().put(saveAs, frame);
+            data.addProperty("saved_as", saveAs);
+        }
+        ToolResult result = ToolResult.text("image/png, " + scaled.width() + " × " + scaled.height()
                         + (scaled.width() != frame.width() ? " (from " + frame.width() + " × " + frame.height() + ")" : ""))
-                .addImage(png)
-                .withStructured(data);
+                .addImage(png);
+        if (args.has("compare_to")) {
+            compare(args, env, frame, maxWidth, data, result);
+        }
+        return result.withStructured(data);
+    }
+
+    /** Compare the (unscaled) capture with a saved baseline or a game-test golden; adds a diff image on mismatch. */
+    private static void compare(Args args, ToolEnv env, ImageDiff.Cropped actual, int maxWidth, JsonObject data, ToolResult result) {
+        String target = args.string("compare_to");
+        ImageDiff.Cropped expected;
+        if (target.startsWith("baseline:")) {
+            expected = env.baselines().get(target.substring("baseline:".length()));
+            if (expected == null) {
+                throw new ToolException("NO_BASELINE", false, "no baseline named " + target.substring(9)
+                        + "; take one with save_as first");
+            }
+        } else if (target.startsWith("golden:") && target.indexOf('/') > 7) {
+            String testClass = target.substring(7, target.indexOf('/'));
+            String name = target.substring(target.indexOf('/') + 1);
+            expected = env.screenshots().readGolden(testClass, name, args.bool("per_loader", false));
+            if (expected == null) {
+                throw new ToolException("NO_GOLDEN", false, "no golden " + name + " for " + testClass);
+            }
+        } else {
+            throw ToolException.invalid("compare_to is baseline:<name> or golden:<TestClass>/<name>");
+        }
+        int tolerance = env.screenshots().defaultChannelTolerance();
+        double maxPercent = env.screenshots().defaultMaxDiffPercent();
+        ImageDiff.Result diff = ImageDiff.compare(expected.pixels(), expected.width(), expected.height(),
+                actual.pixels(), actual.width(), actual.height(), tolerance, maxPercent, true);
+        JsonObject comparison = new JsonObject();
+        comparison.addProperty("against", target);
+        comparison.addProperty("passed", diff.passed());
+        if (diff.dimensionMismatch()) {
+            comparison.add("expected_size", Json.ints(expected.width(), expected.height()));
+            comparison.add("actual_size", Json.ints(actual.width(), actual.height()));
+        } else {
+            comparison.addProperty("mismatched_pixels", diff.mismatches());
+            comparison.addProperty("percent", diff.percent());
+            comparison.addProperty("max_percent", maxPercent);
+            if (!diff.passed()) {
+                int[] pixels = ImageDiff.diffImage(expected.pixels(), actual.pixels(), actual.width(), actual.height(), tolerance, true);
+                ImageDiff.Cropped scaledDiff = ImageScale.fitWidth(pixels, actual.width(), actual.height(), maxWidth);
+                result.addText("Differences in magenta:");
+                result.addImage(PngEncoder.encodeRgb(scaledDiff.pixels(), scaledDiff.width(), scaledDiff.height()));
+            }
+        }
+        data.add("comparison", comparison);
+        result.addText(diff.passed() ? "Matches " + target + "." : diff.dimensionMismatch()
+                ? "Sizes differ from " + target + "."
+                : String.format(java.util.Locale.ROOT, "%.4f%% of pixels differ from %s.", diff.percent(), target));
     }
 
     private static ToolResult describeScreen(Args args, ToolEnv env) {

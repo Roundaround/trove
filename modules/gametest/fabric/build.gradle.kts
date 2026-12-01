@@ -34,6 +34,9 @@ dependencies {
     // gametest source set still sees trove-common via libBundle on its own
     // compile classpath.
     compileOnly(project(":trove-common"))
+    // The MCP config tool; loaded only when the consumer bundles these, so they stay compileOnly too.
+    compileOnly(project(":trove-config"))
+    compileOnly(project(":trove-config-gui"))
 
     // Unit tests for the pure golden-screenshot compare engine (ImageDiff and
     // friends, shared common source). One loader's test task suffices — the

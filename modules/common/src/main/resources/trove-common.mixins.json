@@ -12,8 +12,11 @@
     "ChatComponentAccessor",
     "ClientTextTooltipAccessor",
     "GuiGraphicsExtractorMixin",
+    "HudMixin",
     "KeyMappingAccessor",
-    "MouseHandlerAccessor"
+    "MouseHandlerAccessor",
+    "SystemToastAccessor",
+    "ToastManagerMixin"
   ],
   "injectors": {
     "defaultRequire": 1

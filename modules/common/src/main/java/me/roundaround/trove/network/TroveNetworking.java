@@ -1,5 +1,6 @@
 package me.roundaround.trove.network;
 
+import me.roundaround.trove.event.Subscription;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -59,6 +60,20 @@ public final class TroveNetworking {
         }
     }
 
+    /**
+     * Observes every payload this mod sends or receives through Trove networking — the hook for tools
+     * that watch a mod's own traffic. Runs on the sending or handling thread; keep it cheap.
+     */
+    @FunctionalInterface
+    public interface PayloadTap {
+        void onPayload(PayloadDirection direction, CustomPacketPayload payload);
+    }
+
+    public enum PayloadDirection {
+        C2S_SENT, C2S_RECEIVED, S2C_SENT, S2C_RECEIVED
+    }
+
+    private static final List<PayloadTap> TAPS = new CopyOnWriteArrayList<>();
     private static final List<C2SRegistration<?>> C2S_REGISTRATIONS = new CopyOnWriteArrayList<>();
     private static final List<S2CRegistration<?>> S2C_REGISTRATIONS = new CopyOnWriteArrayList<>();
     private static volatile Bridge bridge;
@@ -70,7 +85,10 @@ public final class TroveNetworking {
             CustomPacketPayload.Type<T> type,
             StreamCodec<? super RegistryFriendlyByteBuf, T> codec,
             ServerPayloadHandler<T> handler) {
-        C2SRegistration<T> reg = new C2SRegistration<>(type, codec, handler);
+        C2SRegistration<T> reg = new C2SRegistration<>(type, codec, (payload, player) -> {
+            dispatchTap(PayloadDirection.C2S_RECEIVED, payload);
+            handler.handle(payload, player);
+        });
         C2S_REGISTRATIONS.add(reg);
         Bridge b = bridge;
         if (b != null) {
@@ -82,7 +100,10 @@ public final class TroveNetworking {
             CustomPacketPayload.Type<T> type,
             StreamCodec<? super RegistryFriendlyByteBuf, T> codec,
             ClientPayloadHandler<T> handler) {
-        S2CRegistration<T> reg = new S2CRegistration<>(type, codec, handler);
+        S2CRegistration<T> reg = new S2CRegistration<>(type, codec, payload -> {
+            dispatchTap(PayloadDirection.S2C_RECEIVED, payload);
+            handler.handle(payload);
+        });
         S2C_REGISTRATIONS.add(reg);
         Bridge b = bridge;
         if (b != null) {
@@ -97,6 +118,7 @@ public final class TroveNetworking {
                     "TroveNetworking.sendToServer() called before bootstrap(). "
                             + "The loader-side core module is responsible for bootstrap.");
         }
+        dispatchTap(PayloadDirection.C2S_SENT, payload);
         b.sendToServer(payload);
     }
 
@@ -107,7 +129,27 @@ public final class TroveNetworking {
                     "TroveNetworking.sendToClient() called before bootstrap(). "
                             + "The loader-side core module is responsible for bootstrap.");
         }
+        dispatchTap(PayloadDirection.S2C_SENT, payload);
         b.sendToClient(player, payload);
+    }
+
+    /** Watch every payload this mod sends or receives; see {@link PayloadTap}. */
+    public static Subscription tap(PayloadTap tap) {
+        TAPS.add(tap);
+        return () -> TAPS.remove(tap);
+    }
+
+    private static void dispatchTap(PayloadDirection direction, CustomPacketPayload payload) {
+        if (TAPS.isEmpty()) {
+            return;
+        }
+        for (PayloadTap tap : TAPS) {
+            try {
+                tap.onPayload(direction, payload);
+            } catch (RuntimeException e) {
+                System.err.println("[trove] payload tap failed: " + e);
+            }
+        }
     }
 
     public static boolean canSend(ServerPlayer player, CustomPacketPayload.Type<?> type) {

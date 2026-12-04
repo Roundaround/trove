@@ -13,9 +13,15 @@ import me.roundaround.trove.gametest.mcp.ToolRegistry;
 import me.roundaround.trove.gametest.mcp.ToolResult;
 import me.roundaround.trove.mixin.ChatComponentAccessor;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.AbstractButton;
+import net.minecraft.client.gui.screens.BackupConfirmScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 
 import java.net.InetAddress;
 import java.net.UnknownHostException;
@@ -28,6 +34,8 @@ import java.util.Set;
 /** Tools that load, join or leave worlds, and run commands in them. */
 public final class WorldTools {
     static final String WORLD_PREFIX = "trove-mcp-";
+    private static final String EXPERIMENTAL_BACKUP_QUESTION = "selectWorld.backupQuestion.experimental";
+    private static final String SKIP_BACKUP_BUTTON = "selectWorld.backupJoinSkipButton";
 
     private WorldTools() {
     }
@@ -50,7 +58,9 @@ public final class WorldTools {
                 .title("Open world")
                 .description("Load an existing single-player save by its folder name and wait until the player is "
                         + "in. Without name, lists the saves. Reports whether the save allows commands, since "
-                        + "run_command and most setup tools need them.")
+                        + "run_command and most setup tools need them. Confirms the experimental-settings warning "
+                        + "that create_world saves show; any other prompt (a version backup, missing data packs) "
+                        + "ends the call at once, naming the screen, so click_widget can answer it.")
                 .destructive()
                 .budgetSeconds(180)
                 .schema(Schema.object().prop("name", Schema.string("The save's folder name under saves/.")))
@@ -139,12 +149,36 @@ public final class WorldTools {
             env.context().returnToTitle();
         }
         env.client(mc -> {
-            mc.createWorldOpenFlows().openWorld(name, () -> mc.setScreen(new net.minecraft.client.gui.screens.TitleScreen()));
+            mc.createWorldOpenFlows().openWorld(name, () -> mc.setScreen(new TitleScreen()));
             return null;
         });
-        env.context().waitFor(mc -> mc.level != null && mc.player != null && mc.getSingleplayerServer() != null
-                && mc.getSingleplayerServer().isReady()
-                && !mc.getSingleplayerServer().getPlayerList().getPlayers().isEmpty(), 20 * 150);
+        boolean confirmed = false;
+        while (true) {
+            env.context().waitFor(mc -> isInWorld(mc) || awaitsInput(mc.screen), 20 * 150);
+            Screen prompt = env.client(mc -> isInWorld(mc) ? null : mc.screen);
+            if (prompt == null) {
+                break;
+            }
+            if (!confirmed && hasTitleKey(prompt, EXPERIMENTAL_BACKUP_QUESTION)) {
+                confirmed = true;
+                env.context().clickWidget(env.context()
+                        .widgets(AbstractButton.class)
+                        .stream()
+                        .filter(button -> hasKey(button.getMessage(), SKIP_BACKUP_BUTTON))
+                        .findFirst()
+                        .orElseThrow(() -> new ToolException("ACTION_FAILED", false,
+                                "the experimental-settings warning has no \"I Know What I'm Doing!\" button")));
+                env.context().waitFor(mc -> mc.screen != prompt, 20 * 10);
+                continue;
+            }
+            if (prompt instanceof TitleScreen) {
+                throw new ToolException("WORLD_NOT_OPENED", false, "opening " + name
+                        + " went back to the title screen; read_log may say why");
+            }
+            throw new ToolException("WORLD_NEEDS_INPUT", false, "opening " + name + " stopped at "
+                    + prompt.getClass().getSimpleName() + " \"" + prompt.getTitle().getString()
+                    + "\"; answer it with describe_screen and click_widget, then poll game_status");
+        }
         JsonObject out = env.client(mc -> {
             JsonObject json = new JsonObject();
             json.addProperty("name", name);
@@ -155,6 +189,27 @@ public final class WorldTools {
         boolean cheats = out.get("commands_allowed").getAsBoolean();
         return ToolResult.structured("Opened \"" + name + "\"" + (cheats ? "." : "; commands are OFF in this save, so run_command "
                 + "and the setup tools will fail."), out);
+    }
+
+    private static boolean isInWorld(Minecraft mc) {
+        return mc.level != null && mc.player != null && mc.getSingleplayerServer() != null
+                && mc.getSingleplayerServer().isReady()
+                && !mc.getSingleplayerServer().getPlayerList().getPlayers().isEmpty();
+    }
+
+    // Loading screens have no buttons; anything with one is waiting for the player.
+    private static boolean awaitsInput(Screen screen) {
+        return screen != null && screen.children()
+                .stream()
+                .anyMatch(child -> child instanceof AbstractButton button && button.active && button.visible);
+    }
+
+    private static boolean hasTitleKey(Screen screen, String key) {
+        return screen instanceof BackupConfirmScreen && hasKey(screen.getTitle(), key);
+    }
+
+    private static boolean hasKey(Component text, String key) {
+        return text.getContents() instanceof TranslatableContents contents && contents.getKey().equals(key);
     }
 
     private static ToolResult connectServer(Args args, ToolEnv env) {

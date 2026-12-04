@@ -23,6 +23,7 @@ public final class FabricPathAccessor implements PathAccessor {
         });
     }
 
+    @Override
     public void onWorldSessionCreating(LevelStorageSource.LevelStorageAccess session) {
         this.worldDirectory = session.getLevelDirectory().path();
         PathAccessor.dispatchWorldDirAttached();

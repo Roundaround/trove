@@ -1,7 +1,6 @@
 package me.roundaround.trove.fabric.mixin;
 
 import me.roundaround.trove.event.ClientLifecycle;
-import me.roundaround.trove.fabric.TroveFabricEntrypoint;
 import net.minecraft.server.packs.repository.PackRepository;
 import net.minecraft.server.packs.repository.ServerPacksSource;
 import net.minecraft.world.level.storage.LevelStorageSource;
@@ -20,7 +19,6 @@ public abstract class ServerPacksSourceMixin {
             LevelStorageSource.LevelStorageAccess session,
             CallbackInfoReturnable<PackRepository> cir
     ) {
-        TroveFabricEntrypoint.pathAccessor().onWorldSessionCreating(session);
         ClientLifecycle.dispatchResourceReload(ClientLifecycle.Phase.BEFORE);
     }
 

@@ -1,6 +1,7 @@
 package me.roundaround.trove.util;
 
 import me.roundaround.trove.event.Subscription;
+import net.minecraft.world.level.storage.LevelStorageSource;
 import org.jetbrains.annotations.Nullable;
 
 import java.nio.file.Path;
@@ -39,6 +40,11 @@ public interface PathAccessor {
     }
 
     boolean isWorldDirAccessible();
+
+    // Called by Trove's own mixin when a world's storage is opened, before its data packs load; consumers
+    // should not call it. Loaders attach the world directory here so it is known from the first load.
+    default void onWorldSessionCreating(LevelStorageSource.LevelStorageAccess session) {
+    }
 
     @Nullable
     Path getWorldDir();

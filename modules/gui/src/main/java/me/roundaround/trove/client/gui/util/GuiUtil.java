@@ -186,7 +186,7 @@ public final class GuiUtil {
       int viewWidth,
       Alignment alignment
   ) {
-    if (font.width(text) < viewWidth) {
+    if (font.width(text) <= viewWidth) {
       drawText(context, font, text, x, y, color, shadow, viewWidth, alignment);
       return;
     }

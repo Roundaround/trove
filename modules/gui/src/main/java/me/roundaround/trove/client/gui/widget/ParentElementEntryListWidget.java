@@ -32,6 +32,10 @@ public abstract class ParentElementEntryListWidget<E extends ParentElementEntryL
 
   @Override
   public void setFocused(GuiEventListener focused) {
+    // Refocusing the same entry would unfocus its child, as in vanilla's ContainerObjectSelectionList.
+    if (this.getFocused() == focused) {
+      return;
+    }
     super.setFocused(focused);
     if (focused == null) {
       this.setSelected(null);

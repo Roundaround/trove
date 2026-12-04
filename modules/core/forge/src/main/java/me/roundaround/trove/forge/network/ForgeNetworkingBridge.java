@@ -66,6 +66,10 @@ public final class ForgeNetworkingBridge implements TroveNetworking.Bridge {
 
     @SuppressWarnings("unchecked")
     private void buildChannel() {
+        // Forge's server-list ping reports an optional channel as required, so a mod with no payloads gets none
+        if (pendingC2S.isEmpty() && pendingS2C.isEmpty()) {
+            return;
+        }
         PayloadFlow<RegistryFriendlyByteBuf, CustomPacketPayload> flow = ChannelBuilder
                 .named(Identifier.fromNamespaceAndPath(this.modId, "main"))
                 .optional()

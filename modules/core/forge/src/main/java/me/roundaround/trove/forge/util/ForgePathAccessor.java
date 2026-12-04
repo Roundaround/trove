@@ -2,6 +2,7 @@ package me.roundaround.trove.forge.util;
 
 import me.roundaround.trove.util.PathAccessor;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.storage.LevelStorageSource;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraftforge.fml.loading.FMLPaths;
 import org.jetbrains.annotations.Nullable;
@@ -16,8 +17,21 @@ public final class ForgePathAccessor implements PathAccessor {
     @Nullable
     private volatile Path worldDirectory;
 
+    @Override
+    public void onWorldSessionCreating(LevelStorageSource.LevelStorageAccess session) {
+        this.attach(session.getLevelDirectory().path());
+    }
+
+    // Normally attached already when the world's storage opened; this covers servers started without that.
     public void onServerStarting(MinecraftServer server) {
-        this.worldDirectory = server.getWorldPath(LevelResource.ROOT).toAbsolutePath();
+        Path dir = server.getWorldPath(LevelResource.ROOT);
+        if (!dir.toAbsolutePath().normalize().equals(this.worldDirectory)) {
+            this.attach(dir);
+        }
+    }
+
+    private void attach(Path dir) {
+        this.worldDirectory = dir.toAbsolutePath().normalize();
         PathAccessor.dispatchWorldDirAttached();
     }
 

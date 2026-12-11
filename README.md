@@ -8,7 +8,7 @@ Trove targets Fabric, NeoForge and Forge as co-equal loaders, and carries one br
 
 | Minecraft | Branch | Version | Fabric | NeoForge | Forge |
 |---|---|---|---|---|---|
-| 26.4 | `main` | 1.9.0+26.4 | ✅ | ✅ *on NeoForge 26.4 beta* | ✅ |
+| 26.4 | `main` | 1.9.1+26.4 | ✅ | ✅ *on NeoForge 26.4 beta* | ✅ |
 | 26.3 | `26.3` | 1.8.4+26.3 | ✅ | ✅ *on NeoForge 26.3 beta* | ✅ |
 | 26.2 | `26.2` | 1.8.4+26.2 | ✅ | ✅ | ✅ |
 | 26.1 | `26.1` | 1.8.4+26.1 | ✅ | ✅ | ✅ |

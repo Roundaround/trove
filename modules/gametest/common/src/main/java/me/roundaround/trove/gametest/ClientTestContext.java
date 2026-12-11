@@ -9,6 +9,7 @@ import me.roundaround.trove.gametest.screenshot.ScreenshotHarness;
 import me.roundaround.trove.gametest.screenshot.ScreenshotSpec;
 import me.roundaround.trove.mixin.ChatComponentAccessor;
 import me.roundaround.trove.mixin.MouseHandlerAccessor;
+import net.minecraft.client.InputType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
@@ -452,6 +453,8 @@ public final class ClientTestContext {
     public void moveMouse(double x, double y) {
         runOnClient(mc -> {
             placeCursor(mc, x, y);
+            // Hover states and tooltips only show under mouse input; a real move sets it too.
+            mc.setLastInputType(InputType.MOUSE);
             Screen screen = mc.gui.screen();
             if (screen != null) {
                 screen.mouseMoved(x, y);

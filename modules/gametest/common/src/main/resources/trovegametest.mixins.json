@@ -1,0 +1,15 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "me.roundaround.trove.gametest.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "InputConstantsMixin",
+    "MouseHandlerMixin",
+    "SDLEventHandlerMixin",
+    "WindowMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

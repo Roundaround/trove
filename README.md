@@ -10,7 +10,7 @@ Trove targets Fabric, NeoForge and Forge as co-equal loaders, and carries one br
 |---|---|---|---|---|---|
 | 26.3 | `main` | 1.8.0+26.3 | ✅ | ✅ *on NeoForge 26.3 beta* | ✅ |
 | 26.2 | `26.2` | 1.6.3+26.2 | ✅ | ✅ | ✅ |
-| 26.1 | `26.1` | 1.8.5+26.1 | ✅ | ✅ | ✅ |
+| 26.1 | `26.1` | 1.8.6+26.1 | ✅ | ✅ | ✅ |
 
 Equal minors carry equal feature sets. A loader missing from a line is waiting on its own upstream toolchain, never on a Trove feature, and it joins the line at the same feature level as soon as upstream ships. On 26.3, NeoForge came in on its first beta and Forge followed in 1.7.2 when Forge 66 shipped.
 
@@ -28,7 +28,7 @@ What each release changed is in [`changelogs/`](changelogs/), one file per versi
 | `config-gui` | Editor screens + controls (`ConfigScreen`, `IntSliderControl`, `EnumCycleControl`, `ColorControl`, …) for `ModConfig` instances | `common`, `config`, `gui`, `observables` |
 | `network` | Packet codec utilities (`TrovePacketCodecs`), request/response correlation (`RequestTracker`) | — |
 | `datagen` | Loader-neutral, Fabric-style data-generation helpers — model / tag / recipe / language / loot provider bases plus the `AllayDataGenerator` / `Pack` entry contract; driven by Allay's `runData` task (see [Data generation](#data-generation)) | — |
-| `gametest` | Per-loader self-starting test mod driving `@ClientGameTest` / `@ServerGameTest` runs: `ClientTestContext` (screen/world driving, golden-screenshot assertions via `assertScreenshot`), `TestWorldBuilder`, JUnit-XML reporting, and from 1.8.0 an MCP bridge an AI agent can drive a dev client through (armed by Allay's `-Pallay.mcp`). Goes on `gametestImplementation`, not `libBundle` | `common`, `config`, `config-gui` (compile-only) |
+| `gametest` | Per-loader self-starting test mod driving `@ClientGameTest` / `@ServerGameTest` runs: `ClientTestContext` (screen/world driving, golden-screenshot assertions via `assertScreenshot`), `TestWorldBuilder`, JUnit-XML reporting, and from 1.8.0 an MCP bridge an AI agent can drive a dev client through (armed by Allay's `-Pallay.mcp`). From 1.8.6, client test runs ignore real input and leave the cursor alone (`-Dtrove.gametest.handsOff=false` to opt out). Goes on `gametestImplementation`, not `libBundle` | `common`, `config`, `config-gui` (compile-only) |
 
 `core` and `gametest` publish once per loader (`me.roundaround:trove-{fabric,neoforge,forge}-{core,gametest}`); every other module is loader-neutral and publishes a single JAR (`me.roundaround:trove-{module}`). A POM-only `me.roundaround:trove-bom` pins the matching versions.
 

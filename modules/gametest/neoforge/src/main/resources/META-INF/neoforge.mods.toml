@@ -6,3 +6,6 @@ loaderVersion = "[1,)"
 	modId = "trovegametest"
 	version = "1.0.0"
 	description = "Test-only mod that arms the trove-gametest client/server runner when -Dtrove.gametest.run is set. Never shipped; Allay's runClientGameTests / runServerGameTests relocate it into the consumer namespace and stage it into run/mods."
+
+[[mixins]]
+	config = "trovegametest.mixins.json"

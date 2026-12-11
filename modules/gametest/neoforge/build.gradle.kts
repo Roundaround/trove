@@ -14,6 +14,7 @@ allay {
 }
 
 sourceSets["main"].java.srcDir(file("../common/src/main/java"))
+sourceSets["main"].resources.srcDir(file("../common/src/main/resources"))
 
 dependencies {
     // compileOnly, not api — see the Fabric module's comment: trove-common is

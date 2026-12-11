@@ -5,6 +5,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.platform.Window;
 import me.roundaround.trove.gametest.ClientTestContext;
 import me.roundaround.trove.gametest.GameTestAssertionException;
+import me.roundaround.trove.gametest.HandsOff;
 import me.roundaround.trove.mixin.MouseHandlerAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
@@ -326,7 +327,9 @@ public final class ScreenshotHarness {
    */
   private void parkPointer() {
     this.context.runOnClient(mc -> {
-      org.lwjgl.glfw.GLFW.glfwSetCursorPos(mc.getWindow().handle(), 0, 0);
+      if (!HandsOff.ACTIVE) {
+        org.lwjgl.glfw.GLFW.glfwSetCursorPos(mc.getWindow().handle(), 0, 0);
+      }
       forceTrackedMousePosition(mc, 0, 0);
     });
     // Let a frame render with the parked position so stale hover leaves the target.

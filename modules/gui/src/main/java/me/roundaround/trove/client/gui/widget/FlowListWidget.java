@@ -7,6 +7,7 @@ import me.roundaround.trove.client.gui.util.GuiUtil;
 import me.roundaround.trove.client.gui.util.Spacing;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.AbstractContainerWidget;
 import net.minecraft.client.gui.components.AbstractScrollArea;
 import net.minecraft.client.gui.components.Renderable;
@@ -16,15 +17,14 @@ import net.minecraft.client.gui.layouts.Layout;
 import net.minecraft.client.gui.layouts.LayoutElement;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.gui.narration.NarrationTrigger;
 import net.minecraft.client.gui.navigation.ScreenDirection;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.Mth;
 
 import java.util.ArrayList;
 import java.util.LinkedList;
@@ -215,17 +215,17 @@ public abstract class FlowListWidget<E extends FlowListWidget.Entry> extends Abs
   }
 
   @Override
-  public void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
-    this.hoveredEntry = this.getEntryAtPosition(mouseX, mouseY);
+  public void extractWidgetRenderState(GuiGraphicsExtractor context) {
+    this.hoveredEntry = this.getEntryAtPosition(context.mouseX(), context.mouseY());
 
     this.renderListBackground(context);
-    this.renderList(context, mouseX, mouseY, delta);
+    this.renderList(context);
     this.renderListBorders(context);
   }
 
   protected void renderListBackground(GuiGraphicsExtractor context) {
     context.blit(
-        RenderPipelines.GUI_TEXTURED,
+        GuiPipeline.TEXTURED,
         Textures.listBg(this.client),
         this.getX(),
         this.getY(),
@@ -238,24 +238,24 @@ public abstract class FlowListWidget<E extends FlowListWidget.Entry> extends Abs
     );
   }
 
-  protected void renderList(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+  protected void renderList(GuiGraphicsExtractor context) {
     context.enableScissor(this.getX(), this.getY(), this.getRight(), this.getBottom());
-    this.renderEntries(context, mouseX, mouseY, delta);
+    this.renderEntries(context);
     this.renderScrollBar(context);
     context.disableScissor();
   }
 
-  protected void renderEntries(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+  protected void renderEntries(GuiGraphicsExtractor context) {
     this.entries.forEach((entry) -> {
       if (!this.isEntryVisible(entry)) {
         return;
       }
-      this.renderEntry(context, mouseX, mouseY, delta, entry);
+      this.renderEntry(context, entry);
     });
   }
 
-  protected void renderEntry(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta, E entry) {
-    entry.extractRenderState(context, mouseX, mouseY, delta);
+  protected void renderEntry(GuiGraphicsExtractor context, E entry) {
+    entry.extractRenderState(context);
   }
 
   protected void renderScrollBar(GuiGraphicsExtractor context) {
@@ -269,7 +269,7 @@ public abstract class FlowListWidget<E extends FlowListWidget.Entry> extends Abs
     int handleY = this.getY() + (int) Math.round(yPercent * movableSpace);
 
     context.blitSprite(
-        RenderPipelines.GUI_TEXTURED,
+        GuiPipeline.TEXTURED,
         Textures.SCROLLBAR_BG,
         this.scrollbarX,
         this.getY(),
@@ -277,7 +277,7 @@ public abstract class FlowListWidget<E extends FlowListWidget.Entry> extends Abs
         this.getHeight()
     );
     context.blitSprite(
-        RenderPipelines.GUI_TEXTURED,
+        GuiPipeline.TEXTURED,
         Textures.SCROLLBAR,
         this.scrollbarX,
         handleY,
@@ -288,7 +288,7 @@ public abstract class FlowListWidget<E extends FlowListWidget.Entry> extends Abs
 
   protected void renderListBorders(GuiGraphicsExtractor context) {
     context.blit(
-        RenderPipelines.GUI_TEXTURED,
+        GuiPipeline.TEXTURED,
         Textures.borderTop(this.client),
         this.getX(),
         this.getY() - 2,
@@ -300,7 +300,7 @@ public abstract class FlowListWidget<E extends FlowListWidget.Entry> extends Abs
         2
     );
     context.blit(
-        RenderPipelines.GUI_TEXTURED,
+        GuiPipeline.TEXTURED,
         Textures.borderBottom(this.client),
         this.getX(),
         this.getBottom(),
@@ -390,12 +390,8 @@ public abstract class FlowListWidget<E extends FlowListWidget.Entry> extends Abs
   }
 
   @Override
-  public NarrationPriority narrationPriority() {
-    if (this.isFocused()) {
-      return NarrationPriority.FOCUSED;
-    } else {
-      return this.getHoveredEntry() != null ? NarrationPriority.HOVERED : NarrationPriority.NONE;
-    }
+  public NarrationPriority narrationPriority(NarrationTrigger narrationTrigger) {
+    return NarrationPriority.of(this.isFocused(), this.getHoveredEntry() != null, narrationTrigger);
   }
 
   protected E getHoveredEntry() {
@@ -639,7 +635,7 @@ public abstract class FlowListWidget<E extends FlowListWidget.Entry> extends Abs
 
   protected int getScrollbarHandleHeight() {
     int height = this.getHeight();
-    return Mth.clamp(height * height / this.getContentHeight(), 32, height - 8);
+    return Math.clamp(height * height / this.getContentHeight(), 32, Math.max(height - 8, 32));
   }
 
   protected void scroll(int amount) {
@@ -651,12 +647,12 @@ public abstract class FlowListWidget<E extends FlowListWidget.Entry> extends Abs
   }
 
   public void setScrollAmount(double amount) {
-    this.scrollAmount = Mth.clamp(amount, 0, this.getMaxScroll());
+    this.scrollAmount = Math.clamp(amount, 0.0, this.getMaxScroll());
     this.entries.forEach((entry) -> entry.setScrollAmount(this.getScrollAmount()));
   }
 
   public void refreshScrollAmount() {
-    this.scrollAmount = Mth.clamp(this.getScrollAmount(), 0, this.getMaxScroll());
+    this.scrollAmount = Math.clamp(this.getScrollAmount(), 0.0, this.getMaxScroll());
   }
 
   public int getMaxScroll() {
@@ -789,13 +785,13 @@ public abstract class FlowListWidget<E extends FlowListWidget.Entry> extends Abs
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
-      this.renderBackground(context, mouseX, mouseY, delta);
-      this.renderContent(context, mouseX, mouseY, delta);
-      this.renderDecorations(context, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor context) {
+      this.renderBackground(context);
+      this.renderContent(context);
+      this.renderDecorations(context);
     }
 
-    protected void renderBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+    protected void renderBackground(GuiGraphicsExtractor context) {
       if (this.hasRowShading()) {
         this.renderRowShade(context);
       }
@@ -828,11 +824,11 @@ public abstract class FlowListWidget<E extends FlowListWidget.Entry> extends Abs
       GuiUtil.fillHorizontalGradient(context, right - fadeWidth, top, right, bottom, shadeColor, 0);
     }
 
-    protected void renderContent(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
-      this.drawables.forEach((drawable) -> drawable.extractRenderState(context, mouseX, mouseY, delta));
+    protected void renderContent(GuiGraphicsExtractor context) {
+      this.drawables.forEach((drawable) -> drawable.extractRenderState(context));
     }
 
-    protected void renderDecorations(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+    protected void renderDecorations(GuiGraphicsExtractor context) {
     }
 
     protected void setScrollAmount(double scrollAmount) {
@@ -1053,8 +1049,10 @@ public abstract class FlowListWidget<E extends FlowListWidget.Entry> extends Abs
     public static final Identifier BORDER_BOTTOM = Screen.FOOTER_SEPARATOR;
     public static final Identifier IN_WORLD_LIST_BG = Identifier.withDefaultNamespace(
         "textures/gui/inworld_menu_list_background.png");
-    public static final Identifier IN_WORLD_BORDER_TOP = Screen.INWORLD_HEADER_SEPARATOR;
-    public static final Identifier IN_WORLD_BORDER_BOTTOM = Screen.INWORLD_FOOTER_SEPARATOR;
+    public static final Identifier IN_WORLD_BORDER_TOP = Identifier.withDefaultNamespace(
+        "textures/gui/inworld_header_separator.png");
+    public static final Identifier IN_WORLD_BORDER_BOTTOM = Identifier.withDefaultNamespace(
+        "textures/gui/inworld_footer_separator.png");
 
     public static Identifier borderTop(Minecraft client) {
       return client.level == null ? BORDER_TOP : IN_WORLD_BORDER_TOP;

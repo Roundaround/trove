@@ -3,6 +3,7 @@ package me.roundaround.trove.client.gui.widget.config;
 import me.roundaround.trove.config.option.EnumConfigOption;
 import me.roundaround.trove.config.value.EnumValue;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.AbstractCycleButton;
 import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.network.chat.Component;
 
@@ -28,7 +29,7 @@ public class EnumCycleControl<S extends EnumValue<S>> extends Control<S, EnumCon
     this.button.setValue(value);
   }
 
-  private void buttonClicked(CycleButton<S> button, S value) {
+  private void buttonClicked(AbstractCycleButton<S> button, S value) {
     this.option.setValue(value);
   }
 }

@@ -6,6 +6,7 @@ import me.roundaround.trove.client.gui.widget.drawable.DrawableWidget;
 import me.roundaround.trove.client.gui.widget.drawable.LabelWidget;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.components.Tooltip;
@@ -13,7 +14,6 @@ import net.minecraft.client.gui.layouts.Layout;
 import net.minecraft.client.gui.layouts.LayoutElement;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.InputWithModifiers;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -98,14 +98,14 @@ public class ToggleWidget extends AbstractButton implements Layout {
       }
 
       @Override
-      protected void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+      protected void extractWidgetRenderState(GuiGraphicsExtractor context) {
         boolean value = ToggleWidget.this.value;
         int barWidth = ToggleWidget.this.barWidth;
 
         int offset = value ? this.getWidth() - barWidth : 0;
 
         context.blitSprite(
-            RenderPipelines.GUI_TEXTURED,
+            GuiPipeline.TEXTURED,
             TEXTURE,
             this.getX(),
             this.getY(),
@@ -113,7 +113,7 @@ public class ToggleWidget extends AbstractButton implements Layout {
             this.getHeight()
         );
         context.blitSprite(
-            RenderPipelines.GUI_TEXTURED,
+            GuiPipeline.TEXTURED,
             ToggleWidget.this.getHandleTexture(),
             this.getX() + offset,
             this.getY(),
@@ -157,11 +157,11 @@ public class ToggleWidget extends AbstractButton implements Layout {
   }
 
   @Override
-  protected void extractContents(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
-    this.isHovered = this.layout.getBounds().contains(mouseX, mouseY);
+  protected void extractContents(GuiGraphicsExtractor context) {
+    this.isHovered = this.layout.getBounds().contains(context.mouseX(), context.mouseY());
     this.layout.visitChildren((widget) -> {
       if (widget instanceof Renderable drawable) {
-        drawable.extractRenderState(context, mouseX, mouseY, delta);
+        drawable.extractRenderState(context);
       }
     });
   }

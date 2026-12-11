@@ -109,7 +109,7 @@ public final class Selectors {
 
     private static void collect(List<? extends GuiEventListener> children, List<AbstractWidget> out, int depth) {
         for (GuiEventListener child : children) {
-            if (child instanceof AbstractWidget widget && widget.visible) {
+            if (child instanceof AbstractWidget widget && widget.isVisible()) {
                 out.add(widget);
             }
             if (depth > 0 && child instanceof ContainerEventHandler container) {

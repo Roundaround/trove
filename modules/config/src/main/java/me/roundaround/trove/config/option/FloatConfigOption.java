@@ -3,7 +3,6 @@ package me.roundaround.trove.config.option;
 import me.roundaround.trove.config.ConfigPath;
 import me.roundaround.trove.config.panic.IllegalArgumentPanic;
 import me.roundaround.trove.config.panic.Panic;
-import net.minecraft.util.Mth;
 import java.util.Optional;
 
 public class FloatConfigOption extends ConfigOption<Float> {
@@ -61,7 +60,7 @@ public class FloatConfigOption extends ConfigOption<Float> {
     float value = this.getPendingValue();
     float minValue = Optional.ofNullable(this.getMinValue()).orElse(Float.MIN_VALUE);
     float maxValue = Optional.ofNullable(this.getMaxValue()).orElse(Float.MAX_VALUE);
-    float newValue = Mth.clamp(value + this.getStep() * multi, minValue, maxValue);
+    float newValue = Math.min(Math.max(value + this.getStep() * multi, minValue), maxValue);
 
     if (newValue == value) {
       return false;

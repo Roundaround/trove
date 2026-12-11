@@ -27,7 +27,7 @@ class PreviewSwatchWidget extends DrawableWidget {
   }
 
   @Override
-  protected void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+  protected void extractWidgetRenderState(GuiGraphicsExtractor context) {
     IntRect bounds = IntRect.byDimensions(this.getX(), this.getY(), this.getWidth(), this.getHeight());
     this.drawCheckerboard(context, bounds);
 

@@ -4,9 +4,9 @@ import me.roundaround.trove.client.gui.icon.Icon;
 import me.roundaround.trove.client.gui.util.GuiUtil;
 import net.minecraft.client.gui.ActiveTextCollector;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 
 public class IconButtonWidget extends Button {
@@ -57,19 +57,19 @@ public class IconButtonWidget extends Button {
   }
 
   @Override
-  public void extractContents(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+  public void extractContents(GuiGraphicsExtractor context) {
     if (!this.hideBackground) {
       this.extractDefaultSprite(context);
     }
 
     Identifier texture =
-        this.isHoveredOrFocused() && this.highlightedTexture != null ? this.highlightedTexture : this.texture;
+        this.isHighlighted() && this.highlightedTexture != null ? this.highlightedTexture : this.texture;
     float brightness = this.active || !this.dimIconWhenDisabled ? 1f : 0.6f;
     int x = this.getX() + (this.getWidth() - this.iconSize) / 2;
     int y = this.getY() + (this.getHeight() - this.iconSize) / 2;
 
     context.blitSprite(
-        RenderPipelines.GUI_TEXTURED,
+        GuiPipeline.TEXTURED,
         texture,
         x,
         y,

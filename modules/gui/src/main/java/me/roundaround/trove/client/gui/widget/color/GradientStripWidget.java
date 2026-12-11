@@ -10,7 +10,6 @@ import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
 
 import java.util.function.Supplier;
 
@@ -48,16 +47,16 @@ class GradientStripWidget extends AbstractWidget {
     this.vertical = vertical;
     this.stops = stops;
     this.checkerboard = checkerboard;
-    this.fraction = Mth.clamp(fraction, 0f, 1f);
+    this.fraction = Math.clamp(fraction, 0f, 1f);
     this.listener = listener;
   }
 
   void setFraction(float fraction) {
-    this.fraction = Mth.clamp(fraction, 0f, 1f);
+    this.fraction = Math.clamp(fraction, 0f, 1f);
   }
 
   @Override
-  protected void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+  protected void extractWidgetRenderState(GuiGraphicsExtractor context) {
     IntRect bounds = IntRect.byDimensions(this.getX(), this.getY(), this.getWidth(), this.getHeight());
 
     if (this.checkerboard) {
@@ -150,7 +149,7 @@ class GradientStripWidget extends AbstractWidget {
   }
 
   private void apply(float fraction) {
-    this.fraction = Mth.clamp(fraction, 0f, 1f);
+    this.fraction = Math.clamp(fraction, 0f, 1f);
     this.listener.onFractionChanged(this.fraction);
   }
 

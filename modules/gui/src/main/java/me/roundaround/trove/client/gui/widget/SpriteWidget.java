@@ -4,7 +4,7 @@ import me.roundaround.trove.client.gui.util.GuiUtil;
 import me.roundaround.trove.client.gui.util.IntRect;
 import me.roundaround.trove.client.gui.widget.drawable.DrawableWidget;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.renderer.texture.SpriteContents;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.util.CommonColors;
@@ -109,11 +109,11 @@ public class SpriteWidget extends DrawableWidget {
   }
 
   @Override
-  protected void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
-    this.isHovered = this.isHovered && this.imageBounds.contains(mouseX, mouseY);
+  protected void extractWidgetRenderState(GuiGraphicsExtractor context) {
+    this.isHovered = this.isHovered && this.imageBounds.contains(context.mouseX(), context.mouseY());
 
     context.blitSprite(
-        RenderPipelines.GUI_TEXTURED,
+        GuiPipeline.TEXTURED,
         this.sprite,
         this.imageBounds.left(),
         this.imageBounds.top(),

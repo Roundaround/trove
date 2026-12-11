@@ -9,6 +9,7 @@ import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.gui.narration.NarrationTrigger;
 import net.minecraft.client.gui.navigation.FocusNavigationEvent;
 import net.minecraft.client.gui.navigation.ScreenAxis;
 import net.minecraft.client.gui.navigation.ScreenDirection;
@@ -16,7 +17,6 @@ import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -43,8 +43,8 @@ public abstract class ParentElementEntryListWidget<E extends ParentElementEntryL
   }
 
   @Override
-  public NarratableEntry.NarrationPriority narrationPriority() {
-    return this.isFocused() ? NarratableEntry.NarrationPriority.FOCUSED : super.narrationPriority();
+  public NarratableEntry.NarrationPriority narrationPriority(NarrationTrigger narrationTrigger) {
+    return this.isFocused() ? NarratableEntry.NarrationPriority.FOCUSED : super.narrationPriority(narrationTrigger);
   }
 
   @Override
@@ -218,7 +218,7 @@ public abstract class ParentElementEntryListWidget<E extends ParentElementEntryL
         return null;
       }
 
-      int index = Mth.clamp(delta + this.children().indexOf(this.getFocused()), 0, this.children().size() - 1);
+      int index = Math.clamp(delta + this.children().indexOf(this.getFocused()), 0, Math.max(0, this.children().size() - 1));
 
       for (int i = index; i >= 0 && i < this.children().size(); i += delta) {
         ComponentPath path = this.children().get(i).nextFocusPath(navigation);
@@ -242,7 +242,7 @@ public abstract class ParentElementEntryListWidget<E extends ParentElementEntryL
 
     public void appendNarrations(NarrationElementOutput builder) {
       List<? extends NarratableEntry> list = this.selectableChildren();
-      Screen.NarratableSearchResult data = Screen.findNarratableWidget(list, this.focusedSelectable);
+      Screen.NarratableSearchResult data = Screen.findNarratableWidget(list, this.focusedSelectable, builder.narrationTrigger());
 
       if (data != null) {
         if (data.priority().isTerminal()) {

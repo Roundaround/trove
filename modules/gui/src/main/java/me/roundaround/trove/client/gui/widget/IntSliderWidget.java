@@ -5,7 +5,6 @@ import java.util.function.Function;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
 
 public class IntSliderWidget extends AbstractSliderButton {
   protected final int min;
@@ -113,19 +112,19 @@ public class IntSliderWidget extends AbstractSliderButton {
   }
 
   @Override
-  public void extractWidgetRenderState(GuiGraphicsExtractor drawContext, int mouseX, int mouseY, float delta) {
+  public void extractWidgetRenderState(GuiGraphicsExtractor drawContext) {
     this.isHovered = this.isHovered && this.active;
-    super.extractWidgetRenderState(drawContext, mouseX, mouseY, delta);
+    super.extractWidgetRenderState(drawContext);
   }
 
   protected static double valueToSlider(int value, int min, int max) {
     if (min == max) {
       return 0;
     }
-    return Mth.clamp((value - min) / (double) (max - min), 0, 1);
+    return Math.clamp((value - min) / (double) (max - min), 0.0, 1.0);
   }
 
   protected static int sliderToValue(double slider, int min, int max) {
-    return Mth.clamp((int) Math.round(slider * (max - min) + min), min, max);
+    return Math.min(Math.max((int) Math.round(slider * (max - min) + min), min), max);
   }
 }

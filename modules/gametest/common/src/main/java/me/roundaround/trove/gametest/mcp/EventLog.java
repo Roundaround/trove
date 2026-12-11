@@ -53,7 +53,7 @@ public final class EventLog {
 
     /** Sounds need the sound manager, which exists only once the client is up. */
     void onClientStarted(Minecraft mc) {
-        mc.getSoundManager().addListener((sound, events, range) -> this.onSound(sound));
+        mc.getSoundManager().addListener((sound, events, range, engineLoaded) -> this.onSound(sound));
     }
 
     public synchronized void add(String kind, JsonObject data) {

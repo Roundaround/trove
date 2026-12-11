@@ -6,9 +6,9 @@ import me.roundaround.trove.client.gui.util.GuiUtil;
 import me.roundaround.trove.client.gui.util.IntRect;
 import me.roundaround.trove.client.gui.util.Spacing;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.layouts.Layout;
 import net.minecraft.client.gui.layouts.LayoutElement;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.CommonColors;
@@ -76,7 +76,7 @@ public class FrameWidget extends DrawableWidget implements Layout {
   }
 
   @Override
-  public void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+  public void extractWidgetRenderState(GuiGraphicsExtractor context) {
     // Need to get around the fact the vanilla texture is only 23 pixels tall, so
     // actually draw a 9-slice
     // that is height - 1 tall, then draw just the top border of the texture again,
@@ -89,9 +89,9 @@ public class FrameWidget extends DrawableWidget implements Layout {
 
     TextureAtlasSprite sprite = GuiUtil.getSprite(TEXTURE);
     GuiUtil.drawSpriteNineSliced(
-        context, RenderPipelines.GUI_TEXTURED, sprite, x, y, width, height, 24, 23, CommonColors.WHITE, NINE_SLIDE_BORDER);
+        context, GuiPipeline.TEXTURED, sprite, x, y, width, height, 24, 23, CommonColors.WHITE, NINE_SLIDE_BORDER);
     GuiUtil.drawSpriteRegion(
-        context, RenderPipelines.GUI_TEXTURED, sprite, 24, 23, 0, 0, x, y + height, width, 1, CommonColors.WHITE);
+        context, GuiPipeline.TEXTURED, sprite, 24, 23, 0, 0, x, y + height, width, 1, CommonColors.WHITE);
   }
 
   @Override

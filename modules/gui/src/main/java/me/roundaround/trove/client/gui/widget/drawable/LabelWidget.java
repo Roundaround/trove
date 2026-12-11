@@ -136,13 +136,13 @@ public class LabelWidget extends DrawableWidget {
   }
 
   @Override
-  public void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+  public void extractWidgetRenderState(GuiGraphicsExtractor context) {
     if (this.lines.isEmpty()) {
       return;
     }
 
     this.isHovered =
-        context.containsPointInScissor(mouseX, mouseY) && this.getBounds().contains(mouseX, mouseY);
+        context.containsPointInScissor(context.mouseX(), context.mouseY()) && this.getBounds().contains(context.mouseX(), context.mouseY());
 
     if (this.showBackground) {
       GuiUtil.fill(context, this.bgBounds, this.bgColor);
@@ -158,7 +158,7 @@ public class LabelWidget extends DrawableWidget {
     }
 
     for (int index = 0; index < this.lines.size(); index++) {
-      this.renderLine(index, overflowBehavior, context, mouseX, mouseY, delta);
+      this.renderLine(index, overflowBehavior, context);
     }
 
     if (overflowBehavior == OverflowBehavior.CLIP) {
@@ -169,10 +169,7 @@ public class LabelWidget extends DrawableWidget {
   protected void renderLine(
       int index,
       OverflowBehavior overflowBehavior,
-      GuiGraphicsExtractor context,
-      int mouseX,
-      int mouseY,
-      float delta
+      GuiGraphicsExtractor context
   ) {
     Component line = this.lines.get(index);
     int x = this.textBounds.left();

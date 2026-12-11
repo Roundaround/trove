@@ -131,7 +131,9 @@ public class TooltipWidget implements Renderable, LayoutElement {
   }
 
   @Override
-  public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+  public void extractRenderState(GuiGraphicsExtractor context) {
+    int mouseX = context.mouseX();
+    int mouseY = context.mouseY();
     boolean hovered = context.containsPointInScissor(mouseX, mouseY) && mouseX >= this.getX() && mouseY >= this.getY() &&
         mouseX < this.getX() + this.getWidth() && mouseY < this.getY() + this.getHeight();
 

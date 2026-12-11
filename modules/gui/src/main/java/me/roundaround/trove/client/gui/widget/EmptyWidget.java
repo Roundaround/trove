@@ -9,6 +9,6 @@ public class EmptyWidget extends DrawableWidget {
   }
 
   @Override
-  protected void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+  protected void extractWidgetRenderState(GuiGraphicsExtractor context) {
   }
 }

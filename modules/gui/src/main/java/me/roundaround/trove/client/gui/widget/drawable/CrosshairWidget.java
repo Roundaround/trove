@@ -52,7 +52,7 @@ public class CrosshairWidget extends DrawableWidget {
   }
 
   @Override
-  public void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+  public void extractWidgetRenderState(GuiGraphicsExtractor context) {
     int left = this.getX() + this.length + this.gap;
     int top = this.getY() + this.length + this.gap;
     int right = this.getRight() - this.length - this.gap;

@@ -1,9 +1,10 @@
 package me.roundaround.trove.mixin;
 
+import net.minecraft.client.gui.components.inventory.SlotWidget;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.world.inventory.Slot;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
+import org.spongepowered.asm.mixin.gen.Invoker;
 
 /**
  * Exposes where a container screen draws its menu and which slot is under the cursor, so slot
@@ -17,6 +18,6 @@ public interface AbstractContainerScreenAccessor {
     @Accessor("topPos")
     int trove$getTopPos();
 
-    @Accessor("hoveredSlot")
-    Slot trove$getHoveredSlot();
+    @Invoker("getHoveredSlot")
+    SlotWidget trove$getHoveredSlot();
 }

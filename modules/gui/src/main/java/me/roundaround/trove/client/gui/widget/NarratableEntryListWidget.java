@@ -94,7 +94,7 @@ public abstract class NarratableEntryListWidget<E extends NarratableEntryListWid
   }
 
   @Override
-  protected void renderEntry(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta, E entry) {
+  protected void renderEntry(GuiGraphicsExtractor context, E entry) {
     boolean noHovers = !this.highlightHover || this.getHoveredEntry() == null;
     boolean renderHover = this.highlightHover && entry == this.getHoveredEntry();
     boolean renderSelection =
@@ -107,7 +107,7 @@ public abstract class NarratableEntryListWidget<E extends NarratableEntryListWid
       entry.renderSelectionBackground(context);
     }
 
-    super.renderEntry(context, mouseX, mouseY, delta, entry);
+    super.renderEntry(context, entry);
 
     if (renderHover) {
       entry.renderHoverHighlight(context);

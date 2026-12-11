@@ -626,7 +626,7 @@ public final class ClientTestContext {
         }
         int scancode = key.getValue();
         int keycode = SDLKeyboard.SDL_GetKeyFromScancode(scancode, (short) 0, false);
-        mc.keyboardHandler.keyPress(handle, action, new KeyEvent(scancode, keycode, modifiers));
+        mc.keyboardHandler.keyPress(handle, action, new KeyEvent(scancode, keycode, modifiers, action == InputConstants.REPEAT));
     }
 
     private static int modifierBits(List<InputConstants.Key> held) {
@@ -775,7 +775,7 @@ public final class ClientTestContext {
             return widgets;
         }
         for (GuiEventListener child : screen.children()) {
-            if (child instanceof AbstractWidget widget && widget.visible && widget.isActive()) {
+            if (child instanceof AbstractWidget widget && widget.isVisible() && widget.isActive()) {
                 widgets.add(widget);
             }
         }

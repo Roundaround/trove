@@ -64,17 +64,17 @@ public abstract class AllayRecipeProvider implements DataProvider {
 
       // Recipes reference advancements (and vice versa) by holder, so the
       // serialization context must resolve the just-collected entries too.
-      RegistryOps<JsonElement> ops = RegistryOps.create(JsonOps.INSTANCE, new RegistryOps.RegistryInfoLookup() {
+      RegistryOps<JsonElement> ops = RegistryOps.create(JsonOps.INSTANCE, new HolderGetter.Provider() {
         @Override
         @SuppressWarnings("unchecked")
-        public <T> Optional<HolderGetter<T>> lookup(ResourceKey<? extends Registry<? extends T>> key) {
+        public <T> Optional<? extends HolderGetter<T>> lookup(ResourceKey<? extends Registry<? extends T>> key) {
           if (key.equals(Registries.RECIPE)) {
             return Optional.of((HolderGetter<T>) recipes.lookup);
           }
           if (key.equals(Registries.ADVANCEMENT)) {
             return Optional.of((HolderGetter<T>) advancements.lookup);
           }
-          return registries.lookup(key).map(lookup -> lookup);
+          return registries.lookup(key);
         }
       });
 

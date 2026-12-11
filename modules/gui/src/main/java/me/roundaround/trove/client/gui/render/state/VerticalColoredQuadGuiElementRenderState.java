@@ -1,14 +1,14 @@
 package me.roundaround.trove.client.gui.render.state;
 
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
 import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix3x2f;
 
-public record VerticalColoredQuadGuiElementRenderState(RenderPipeline pipeline,
+public record VerticalColoredQuadGuiElementRenderState(GuiPipeline pipeline,
                                                        TextureSetup textureSetup,
                                                        Matrix3x2f pose,
                                                        int x0,
@@ -21,7 +21,7 @@ public record VerticalColoredQuadGuiElementRenderState(RenderPipeline pipeline,
                                                        @Nullable ScreenRectangle bounds) implements
     GuiElementRenderState {
   public VerticalColoredQuadGuiElementRenderState(
-      RenderPipeline pipeline,
+      GuiPipeline pipeline,
       TextureSetup textureSetup,
       Matrix3x2f pose,
       int x0,
@@ -67,7 +67,7 @@ public record VerticalColoredQuadGuiElementRenderState(RenderPipeline pipeline,
     return scissorArea != null ? scissorArea.intersection(screenRect) : screenRect;
   }
 
-  public RenderPipeline pipeline() {
+  public GuiPipeline pipeline() {
     return this.pipeline;
   }
 

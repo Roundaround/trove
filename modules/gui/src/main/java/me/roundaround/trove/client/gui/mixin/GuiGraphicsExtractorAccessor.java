@@ -1,7 +1,7 @@
 package me.roundaround.trove.client.gui.mixin;
 
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.metadata.gui.GuiSpriteScaling;
@@ -26,7 +26,7 @@ public interface GuiGraphicsExtractorAccessor {
 
   @Invoker
   void invokeInnerBlit(
-      RenderPipeline pipeline,
+      GuiPipeline pipeline,
       Identifier sprite,
       int x1,
       int x2,
@@ -40,7 +40,7 @@ public interface GuiGraphicsExtractorAccessor {
 
   @Invoker
   void invokeBlitSprite(
-      RenderPipeline pipeline,
+      GuiPipeline pipeline,
       TextureAtlasSprite sprite,
       int textureWidth,
       int textureHeight,
@@ -54,7 +54,7 @@ public interface GuiGraphicsExtractorAccessor {
 
   @Invoker
   void invokeBlitNineSlicedSprite(
-      RenderPipeline pipeline,
+      GuiPipeline pipeline,
       TextureAtlasSprite sprite,
       GuiSpriteScaling.NineSlice nineSlice,
       int x,

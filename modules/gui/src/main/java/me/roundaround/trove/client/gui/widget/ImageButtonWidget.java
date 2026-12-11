@@ -2,9 +2,9 @@ package me.roundaround.trove.client.gui.widget;
 
 import me.roundaround.trove.client.gui.util.IntRect;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.CommonColors;
@@ -123,8 +123,8 @@ public class ImageButtonWidget extends Button {
   }
 
   @Override
-  public void extractContents(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
-    this.isHovered = this.isHovered && this.imageBounds.contains(mouseX, mouseY);
+  public void extractContents(GuiGraphicsExtractor context) {
+    this.isHovered = this.isHovered && this.imageBounds.contains(context.mouseX(), context.mouseY());
 
     context.fill(
         this.imageBounds.left() - 1,
@@ -134,7 +134,7 @@ public class ImageButtonWidget extends Button {
         this.active && (this.isHovered || this.isFocused()) ? CommonColors.WHITE : CommonColors.BLACK
     );
     context.blit(
-        RenderPipelines.GUI_TEXTURED,
+        GuiPipeline.TEXTURED,
         this.texture,
         this.imageBounds.left(),
         this.imageBounds.top(),

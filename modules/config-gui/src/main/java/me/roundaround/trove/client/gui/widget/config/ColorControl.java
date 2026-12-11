@@ -117,7 +117,7 @@ public class ColorControl extends Control<Color, ColorConfigOption> {
     }
 
     @Override
-    protected void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor context) {
       IntRect bounds = IntRect.byDimensions(this.getX(), this.getY(), this.getWidth(), this.getHeight());
       int cell = Math.max(2, bounds.getHeight() / 2);
       for (int row = 0; row * cell < bounds.getHeight(); row++) {

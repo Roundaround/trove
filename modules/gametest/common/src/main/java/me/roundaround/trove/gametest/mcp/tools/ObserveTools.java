@@ -24,6 +24,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Checkbox;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.inventory.SlotWidget;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.narration.NarrationThunk;
@@ -399,9 +400,9 @@ public final class ObserveTools {
         }
         json.add("slots", slots);
         json.add("carried", Describe.item(menu.getCarried(), registries));
-        Slot hovered = accessor.trove$getHoveredSlot();
+        SlotWidget hovered = accessor.trove$getHoveredSlot();
         if (hovered != null) {
-            json.addProperty("hovered_slot", menu.slots.indexOf(hovered));
+            json.addProperty("hovered_slot", menu.slots.indexOf(hovered.slot()));
         }
     }
 

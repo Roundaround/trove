@@ -1,8 +1,8 @@
 package me.roundaround.trove.client.gui.widget.drawable;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 
 public class HorizontalLineWidget extends DrawableWidget {
@@ -68,9 +68,9 @@ public class HorizontalLineWidget extends DrawableWidget {
   }
 
   @Override
-  public void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+  public void extractWidgetRenderState(GuiGraphicsExtractor context) {
     context.blit(
-        RenderPipelines.GUI_TEXTURED,
+        GuiPipeline.TEXTURED,
         this.texture,
         this.getX(),
         this.getY() + this.marginTop,

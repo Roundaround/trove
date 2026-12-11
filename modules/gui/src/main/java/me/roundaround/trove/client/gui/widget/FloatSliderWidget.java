@@ -3,7 +3,6 @@ package me.roundaround.trove.client.gui.widget;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
 
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -112,19 +111,19 @@ public class FloatSliderWidget extends AbstractSliderButton {
   }
 
   @Override
-  public void extractWidgetRenderState(GuiGraphicsExtractor drawContext, int mouseX, int mouseY, float delta) {
+  public void extractWidgetRenderState(GuiGraphicsExtractor drawContext) {
     this.isHovered = this.isHovered && this.active;
-    super.extractWidgetRenderState(drawContext, mouseX, mouseY, delta);
+    super.extractWidgetRenderState(drawContext);
   }
 
   protected static double valueToSlider(float value, float min, float max) {
     if (min == max) {
       return 0;
     }
-    return Mth.clamp((value - min) / (double) (max - min), 0, 1);
+    return Math.clamp((value - min) / (double) (max - min), 0.0, 1.0);
   }
 
   protected static float sliderToValue(double slider, float min, float max) {
-    return (float) Mth.clamp(slider * (max - min) + min, min, max);
+    return (float) Math.min(Math.max(slider * (max - min) + min, min), max);
   }
 }

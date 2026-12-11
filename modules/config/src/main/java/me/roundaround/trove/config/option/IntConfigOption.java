@@ -3,7 +3,6 @@ package me.roundaround.trove.config.option;
 import me.roundaround.trove.config.ConfigPath;
 import me.roundaround.trove.config.panic.IllegalArgumentPanic;
 import me.roundaround.trove.config.panic.Panic;
-import net.minecraft.util.Mth;
 import java.util.Optional;
 
 public class IntConfigOption extends ConfigOption<Integer> {
@@ -89,7 +88,7 @@ public class IntConfigOption extends ConfigOption<Integer> {
     int value = this.getPendingValue();
     int minValue = Optional.ofNullable(this.getMinValue()).orElse(Integer.MIN_VALUE);
     int maxValue = Optional.ofNullable(this.getMaxValue()).orElse(Integer.MAX_VALUE);
-    int newValue = Mth.clamp(value + this.step * multi, minValue, maxValue);
+    int newValue = Math.min(Math.max(value + this.step * multi, minValue), maxValue);
 
     if (newValue == value) {
       return false;

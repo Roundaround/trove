@@ -53,12 +53,12 @@ class SwatchGridWidget extends GridWidget {
     }
 
     @Override
-    protected void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor context) {
       IntRect bounds = IntRect.byDimensions(this.getX(), this.getY(), this.getWidth(), this.getHeight());
       GuiUtil.fill(context, bounds, this.color.withAlpha(0xFF).argb());
       GuiUtil.drawStrokedRectangle(
           context, bounds,
-          this.isHoveredOrFocused() ? GuiUtil.LABEL_COLOR : GuiUtil.genColorInt(0, 0, 0),
+          this.isHighlighted() ? GuiUtil.LABEL_COLOR : GuiUtil.genColorInt(0, 0, 0),
           true);
     }
 

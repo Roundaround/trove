@@ -134,7 +134,7 @@ public class ConfigListWidget extends ParentElementEntryListWidget<ConfigListWid
     }
 
     @Override
-    protected void renderBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+    protected void renderBackground(GuiGraphicsExtractor context) {
       renderRowShade(context, this.getContentLeft(), this.getContentTop(), this.getContentRight(),
           this.getContentBottom(), DEFAULT_SHADE_FADE_WIDTH * 3, DEFAULT_SHADE_STRENGTH_STRONG);
     }
@@ -173,7 +173,7 @@ public class ConfigListWidget extends ParentElementEntryListWidget<ConfigListWid
     }
 
     @Override
-    protected void renderBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+    protected void renderBackground(GuiGraphicsExtractor context) {
       renderRowShade(context, this.getContentLeft(), this.getContentTop(), this.getContentRight(),
           this.getContentBottom(), DEFAULT_SHADE_FADE_WIDTH, DEFAULT_SHADE_STRENGTH);
     }

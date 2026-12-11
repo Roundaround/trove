@@ -1,20 +1,20 @@
 package me.roundaround.trove.client.gui.util;
 
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import me.roundaround.trove.client.gui.mixin.GuiGraphicsExtractorAccessor;
 import me.roundaround.trove.client.gui.render.state.HorizontalColoredQuadGuiElementRenderState;
 import me.roundaround.trove.client.gui.render.state.VerticalColoredQuadGuiElementRenderState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.metadata.gui.GuiSpriteScaling;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.sounds.SoundManager;
+import net.minecraft.core.Holder;
 import net.minecraft.data.AtlasIds;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.CommonComponents;
@@ -350,7 +350,7 @@ public final class GuiUtil {
       int colorEnd
   ) {
     ((GuiGraphicsExtractorAccessor) context).getGuiRenderState().addGuiElement(new HorizontalColoredQuadGuiElementRenderState(
-        RenderPipelines.GUI,
+        GuiPipeline.DEFAULT,
         TextureSetup.noTexture(),
         new Matrix3x2f(context.pose()),
         startX,
@@ -377,7 +377,7 @@ public final class GuiUtil {
       int colorEnd
   ) {
     ((GuiGraphicsExtractorAccessor) context).getGuiRenderState().addGuiElement(new VerticalColoredQuadGuiElementRenderState(
-        RenderPipelines.GUI,
+        GuiPipeline.DEFAULT,
         TextureSetup.noTexture(),
         new Matrix3x2f(context.pose()),
         startX,
@@ -407,7 +407,7 @@ public final class GuiUtil {
 
   public static void drawSpriteNineSliced(
       GuiGraphicsExtractor context,
-      RenderPipeline pipeline,
+      GuiPipeline pipeline,
       Identifier texture,
       int x,
       int y,
@@ -435,7 +435,7 @@ public final class GuiUtil {
 
   public static void drawSpriteNineSliced(
       GuiGraphicsExtractor context,
-      RenderPipeline pipeline,
+      GuiPipeline pipeline,
       Identifier texture,
       int x,
       int y,
@@ -463,7 +463,7 @@ public final class GuiUtil {
 
   public static void drawSpriteNineSliced(
       GuiGraphicsExtractor context,
-      RenderPipeline pipeline,
+      GuiPipeline pipeline,
       TextureAtlasSprite sprite,
       int x,
       int y,
@@ -494,7 +494,7 @@ public final class GuiUtil {
 
   public static void drawSpriteRegion(
       GuiGraphicsExtractor context,
-      RenderPipeline pipeline,
+      GuiPipeline pipeline,
       TextureAtlasSprite sprite,
       int textureWidth,
       int textureHeight,
@@ -527,7 +527,7 @@ public final class GuiUtil {
 
   public static void drawTexturedQuad(
       GuiGraphicsExtractor context,
-      RenderPipeline pipeline,
+      GuiPipeline pipeline,
       Identifier sprite,
       int x1,
       int x2,
@@ -554,7 +554,7 @@ public final class GuiUtil {
 
   public static void drawTexturedQuad(
       GuiGraphicsExtractor context,
-      RenderPipeline pipeline,
+      GuiPipeline pipeline,
       Identifier sprite,
       int x1,
       int x2,
@@ -582,7 +582,7 @@ public final class GuiUtil {
 
   public static void drawTexturedQuad(
       GuiGraphicsExtractor context,
-      RenderPipeline pipeline,
+      GuiPipeline pipeline,
       Identifier sprite,
       int x1,
       int x2,
@@ -606,12 +606,12 @@ public final class GuiUtil {
       float v2,
       int color
   ) {
-    drawTexturedQuad(context, RenderPipelines.GUI_TEXTURED, sprite, x1, x2, y1, y2, u1, u2, v1, v2, color);
+    drawTexturedQuad(context, GuiPipeline.TEXTURED, sprite, x1, x2, y1, y2, u1, u2, v1, v2, color);
   }
 
   public static void drawTexturedQuad(
       GuiGraphicsExtractor context,
-      RenderPipeline pipeline,
+      GuiPipeline pipeline,
       Identifier sprite,
       int x1,
       int x2,
@@ -662,12 +662,12 @@ public final class GuiUtil {
     return (a << 24) | (r << 16) | (g << 8) | b;
   }
 
-  public static void playSound(SoundManager soundManager, SoundEvent soundEvent, float volume) {
-    soundManager.play(SimpleSoundInstance.forUI(soundEvent, volume));
+  public static void playSound(SoundManager soundManager, SoundEvent soundEvent, float pitch) {
+    soundManager.play(SimpleSoundInstance.forUI(Holder.direct(soundEvent), pitch, 0.25F));
   }
 
-  public static void playSound(SoundEvent soundEvent, float volume) {
-    playSound(getClient().getSoundManager(), soundEvent, volume);
+  public static void playSound(SoundEvent soundEvent, float pitch) {
+    playSound(getClient().getSoundManager(), soundEvent, pitch);
   }
 
   public static void playClickSound() {

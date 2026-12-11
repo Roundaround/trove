@@ -11,7 +11,6 @@ import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
 
 /**
  * The saturation/value plane for the current hue: a horizontal white-to-hue
@@ -46,7 +45,7 @@ class SvSquareWidget extends AbstractWidget {
   }
 
   @Override
-  protected void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+  protected void extractWidgetRenderState(GuiGraphicsExtractor context) {
     IntRect bounds = IntRect.byDimensions(this.getX(), this.getY(), this.getWidth(), this.getHeight());
 
     GuiUtil.fillHorizontalGradient(
@@ -101,8 +100,8 @@ class SvSquareWidget extends AbstractWidget {
   }
 
   private void apply(float saturation, float value) {
-    this.saturation = Mth.clamp(saturation, 0f, 1f);
-    this.value = Mth.clamp(value, 0f, 1f);
+    this.saturation = Math.clamp(saturation, 0f, 1f);
+    this.value = Math.clamp(value, 0f, 1f);
     this.listener.onSvChanged(this.saturation, this.value);
   }
 

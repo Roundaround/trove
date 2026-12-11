@@ -19,7 +19,7 @@ import java.util.List;
 @Mixin(GuiGraphicsExtractor.class)
 public abstract class GuiGraphicsExtractorMixin {
     @Inject(
-            method = "setTooltipForNextFrameInternal(Lnet/minecraft/client/gui/Font;Ljava/util/List;IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/Identifier;ZZ)V",
+            method = "setTooltipForNextFrameInternal(Lnet/minecraft/client/gui/Font;Ljava/util/List;IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/Identifier;ZI)V",
             at = @At("HEAD"))
     private void trove$dispatchTooltip(
             Font font,
@@ -29,7 +29,7 @@ public abstract class GuiGraphicsExtractorMixin {
             ClientTooltipPositioner positioner,
             Identifier style,
             boolean replaceExisting,
-            boolean extraSpaceAfterFirstLine,
+            int linesBeforeExtraSpace,
             CallbackInfo ci) {
         if (!ScreenTooltips.hasListeners() || lines.isEmpty()) {
             return;

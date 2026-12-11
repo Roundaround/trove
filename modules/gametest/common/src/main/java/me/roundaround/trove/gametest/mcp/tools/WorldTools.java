@@ -201,7 +201,7 @@ public final class WorldTools {
     private static boolean awaitsInput(Screen screen) {
         return screen != null && screen.children()
                 .stream()
-                .anyMatch(child -> child instanceof AbstractButton button && button.active && button.visible);
+                .anyMatch(child -> child instanceof AbstractButton button && button.active && button.isVisible());
     }
 
     private static boolean hasTitleKey(Screen screen, String key) {

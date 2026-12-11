@@ -8,10 +8,10 @@ Trove targets Fabric, NeoForge and Forge as co-equal loaders, and carries one br
 
 | Minecraft | Branch | Version | Fabric | NeoForge | Forge |
 |---|---|---|---|---|---|
-| 26.4 | `main` | 1.9.1+26.4 | ✅ | ✅ *on NeoForge 26.4 beta* | ✅ |
-| 26.3 | `26.3` | 1.8.4+26.3 | ✅ | ✅ *on NeoForge 26.3 beta* | ✅ |
-| 26.2 | `26.2` | 1.8.4+26.2 | ✅ | ✅ | ✅ |
-| 26.1 | `26.1` | 1.8.4+26.1 | ✅ | ✅ | ✅ |
+| 26.4 | `main` | 1.9.2+26.4 | ✅ | ✅ *on NeoForge 26.4 beta* | ✅ |
+| 26.3 | `26.3` | 1.8.5+26.3 | ✅ | ✅ *on NeoForge 26.3 beta* | ✅ |
+| 26.2 | `26.2` | 1.8.5+26.2 | ✅ | ✅ | ✅ |
+| 26.1 | `26.1` | 1.8.5+26.1 | ✅ | ✅ | ✅ |
 
 Equal minors carry equal feature sets. A loader missing from a line is waiting on its own upstream toolchain, never on a Trove feature, and it joins the line at the same feature level as soon as upstream ships. On 26.3, NeoForge came in on its first beta and Forge followed in 1.7.2 when Forge 66 shipped. 26.4 had all three loaders from day one.
 

@@ -1,9 +1,16 @@
 package me.roundaround.trove.forge.network;
 
+import me.roundaround.trove.forge.client.ForgeClientPacketProcessor;
 import me.roundaround.trove.mixin.ServerCommonPacketListenerImplAccessor;
 import me.roundaround.trove.network.TroveNetworking;
+import net.minecraft.network.PacketListener;
+import net.minecraft.network.PacketProcessor;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.PacketType;
+import net.minecraft.network.protocol.common.ClientCommonPacketListener;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
@@ -95,7 +102,13 @@ public final class ForgeNetworkingBridge implements TroveNetworking.Bridge {
             TroveNetworking.C2SRegistration<?> raw) {
         TroveNetworking.C2SRegistration<T> reg = (TroveNetworking.C2SRegistration<T>) raw;
         BiConsumer<T, CustomPayloadEvent.Context> handler = (payload, context) -> {
-            context.enqueueWork(() -> reg.handler().handle(payload, context.getSender()));
+            ServerPlayer sender = context.getSender();
+            runInOrder(
+                    sender.level().getServer().packetProcessor(),
+                    sender.connection,
+                    PacketFlow.SERVERBOUND,
+                    reg.type().id(),
+                    () -> reg.handler().handle(payload, sender));
             context.setPacketHandled(true);
         };
         flow.add(reg.type(), (StreamCodec) reg.codec(), (BiConsumer) handler);
@@ -107,9 +120,36 @@ public final class ForgeNetworkingBridge implements TroveNetworking.Bridge {
             TroveNetworking.S2CRegistration<?> raw) {
         TroveNetworking.S2CRegistration<T> reg = (TroveNetworking.S2CRegistration<T>) raw;
         BiConsumer<T, CustomPayloadEvent.Context> handler = (payload, context) -> {
-            context.enqueueWork(() -> reg.handler().handle(payload));
+            runInOrder(
+                    ForgeClientPacketProcessor.get(),
+                    (ClientCommonPacketListener) context.getConnection().getPacketListener(),
+                    PacketFlow.CLIENTBOUND,
+                    reg.type().id(),
+                    () -> reg.handler().handle(payload));
             context.setPacketHandled(true);
         };
         flow.add(reg.type(), (StreamCodec) reg.codec(), (BiConsumer) handler);
+    }
+
+    // Forge dispatches payloads on the network thread; queue them with vanilla packets so they keep their order
+    private static <L extends PacketListener & PacketProcessor.Handler> void runInOrder(
+            PacketProcessor processor,
+            L listener,
+            PacketFlow flow,
+            Identifier id,
+            Runnable handler) {
+        if (processor.isSameThread()) {
+            handler.run();
+        } else {
+            processor.scheduleIfPossible(listener, new QueuedPayload<>(new PacketType<>(flow, id), handler));
+        }
+    }
+
+    private record QueuedPayload<L extends PacketListener>(PacketType<QueuedPayload<L>> type, Runnable handler)
+            implements Packet<L> {
+        @Override
+        public void handle(L listener) {
+            this.handler.run();
+        }
     }
 }

@@ -23,6 +23,7 @@ allay {
 // umbrellas; Trove's subprojects are flat under root (projectDir is set
 // explicitly in settings.gradle.kts), so wire the shared source root by hand.
 sourceSets["main"].java.srcDir(file("../common/src/main/java"))
+sourceSets["main"].resources.srcDir(file("../common/src/main/resources"))
 
 dependencies {
     // ClientLifecycle / ServerLifecycle / KeyBindings + the KeyMappingAccessor

@@ -11,6 +11,9 @@
       "me.roundaround.trove.gametest.fabric.GameTestFabricEntrypoint"
     ]
   },
+  "mixins": [
+    "trovegametest.mixins.json"
+  ],
   "depends": {
     "minecraft": "*",
     "fabricloader": ">=0.16.0"
